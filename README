@@ -1,1 +1,10 @@
 Capstone Design Course Project
+
+Run code in local terminal
+1. Open terminal in inline-guardrail folder
+2. In terminal:
+    python -m venv venv
+    venv\Scripts\activate
+3. Run server: uvicorn app:app --host 0.0.0.0 --port 8000
+4. Open second terminal in folder
+5. Run python test.py
