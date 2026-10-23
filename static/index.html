@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Inline Guardrail Demo</title>
+
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+
+<body>
+
+    <div class="container">
+
+        <h1>Inline Hallucination Guardrail</h1>
+        <p class="subtitle">
+            Check whether an AI-generated response is supported by the provided context.
+        </p>
+
+        <div class="toggle-row">
+            <span>Guardrail</span>
+
+            <label class="switch">
+                <input type="checkbox" id="guardrailToggle" checked>
+                <span class="slider"></span>
+            </label>
+
+            <span id="guardrailStatus">ON</span>
+        </div>
+
+        <div class="input-section">
+
+            <label for="context">Verified Context</label>
+
+            <textarea
+                id="context"
+                placeholder="Enter the verified source context here..."
+            ></textarea>
+
+        </div>
+
+        <div class="input-section">
+
+            <label for="response">LLM Response</label>
+
+            <textarea
+                id="response"
+                placeholder="Enter the AI-generated response here..."
+            ></textarea>
+
+        </div>
+
+        <button id="checkButton">
+            Check Response
+        </button>
+
+        <div id="resultCard" class="result-card hidden">
+
+            <h2>Inline Guardrail Result</h2>
+            
+            <div id="sentenceResults"></div>
+
+            <div class="summary">
+
+                <p>
+                    Overall:
+                    <span id="overallVerdict">-</span>
+                </p>
+
+                <p>
+                     Total Latency:
+                    <span id="totalLatency">-</span>
+                </p>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <script src="/static/script.js"></script>
+
+</body>
+</html>
