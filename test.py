@@ -87,12 +87,20 @@ try:
 
     response.raise_for_status()
 
+<<<<<<< HEAD
 except session.exceptions.ConnectionError:
+=======
+except requests.exceptions.ConnectionError:
+>>>>>>> 57d34f5 (Add Dockerized ONNX guardrail implementation)
     print("ERROR: Cannot connect to the guardrail server.")
     print("Make sure Uvicorn is running on port 8000.")
     exit(1)
 
+<<<<<<< HEAD
 except session.exceptions.RequestException as error:
+=======
+except requests.exceptions.RequestException as error:
+>>>>>>> 57d34f5 (Add Dockerized ONNX guardrail implementation)
     print(f"ERROR: {error}")
     exit(1)
 
@@ -214,4 +222,8 @@ print("=" * 70)
 
 print(f"Verdict    : {latest_result.get('verdict')}")
 print(f"Confidence : {latest_result.get('confidence')}")
+<<<<<<< HEAD
 print(f"Server time: {latest_result.get('latency_ms')} ms")
+=======
+print(f"Server time: {latest_result.get('latency_ms')} ms")
+>>>>>>> 57d34f5 (Add Dockerized ONNX guardrail implementation)

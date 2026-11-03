@@ -1,3 +1,13 @@
 venv/
 __pycache__/
 *.pyc
+*.pyo
+*.pyd
+
+guardrail_finetuned/
+guardrail_model/
+*.onnx
+*.zip
+
+.ipynb_checkpoints/
+Dockerfile.test

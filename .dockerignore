@@ -1,0 +1,15 @@
+venv/
+.git/
+.gitignore
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+test.py
+.gitattributes
+
+guardrail_finetuned/
+guardrail_finetuned.zip
+guardrail_phase5_int8.onnx
+*.ipynb
+Dockerfile.test
