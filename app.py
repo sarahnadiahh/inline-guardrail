@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 import time
 import torch
 import torch.nn.functional as F
@@ -34,97 +33,10 @@ async def lifespan(app: FastAPI):
     model.eval()
     print("Guardrail API initialized and ready for requests.")
 
-=======
-import os
-import time
-import numpy as np
-import onnxruntime as ort
-from contextlib import asynccontextmanager
-
-from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
-from transformers import AutoTokenizer
-
-MODEL_PATH = "./guardrail_finetuned"
-ONNX_PATH = os.path.abspath("guardrail_finetuned_phase5_int8.onnx")
-MAX_LENGTH = 512
-ORT_THREADS = 2
-
-tokenizer = None
-session = None
-
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    global tokenizer, session
-
-    if not os.path.isdir(MODEL_PATH):
-        raise RuntimeError(
-            f"Fine-tuned model directory not found: {MODEL_PATH}. "
-            "Run Phase 2 first."
-        )
-    if not os.path.isfile(ONNX_PATH):
-        raise RuntimeError(
-            f"Quantized ONNX model not found: {ONNX_PATH}. "
-            "Run Phase 5 Step 4 first."
-        )
-
-    print("Loading fine-tuned tokenizer...")
-    tokenizer = AutoTokenizer.from_pretrained(
-        MODEL_PATH, local_files_only=True
-    )
-
-    options = ort.SessionOptions()
-    options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
-    options.intra_op_num_threads = ORT_THREADS
-
-    print("Loading fine-tuned ONNX INT8 model...")
-    session = ort.InferenceSession(
-        ONNX_PATH,
-        sess_options=options,
-        providers=["CPUExecutionProvider"],
-    )
-
-    input_names = {item.name for item in session.get_inputs()}
-    expected_inputs = {"input_ids", "attention_mask"}
-    if not expected_inputs.issubset(input_names):
-        raise RuntimeError(
-            f"Unexpected ONNX inputs: {sorted(input_names)}"
-        )
-
-    output_names = [item.name for item in session.get_outputs()]
-    if not output_names:
-        raise RuntimeError("The ONNX model has no outputs.")
-
-    # Verify the two-class output shape with a real tokenized example.
-    warmup = tokenizer(
-        text="The source says the meeting starts at 10 AM.",
-        text_pair="The meeting starts at 10 AM.",
-        max_length=MAX_LENGTH,
-        padding="max_length",
-        truncation="only_first",
-        return_tensors="np",
-    )
-    warmup_logits = session.run(
-        None,
-        {
-            "input_ids": warmup["input_ids"],
-            "attention_mask": warmup["attention_mask"],
-        },
-    )[0]
-
-    if warmup_logits.ndim != 2 or warmup_logits.shape[1] != 2:
-        raise RuntimeError(
-            f"Expected two output classes, got logits shape {warmup_logits.shape}. "
-            "Check that Phase 5 exported guardrail_finetuned."
-        )
-
-    print("Fine-tuned ONNX guardrail API is ready.")
->>>>>>> 57d34f5 (Add Dockerized ONNX guardrail implementation)
     yield
 
     print("Shutting down API...")
     tokenizer = None
-<<<<<<< HEAD
     model = None
 
 app = FastAPI(
@@ -187,7 +99,6 @@ def verify_claim(request: GuardrailRequest):
 
     verdict = "PASS" if pass_prob > block_prob else "BLOCK"
     confidence = pass_prob if verdict == "PASS" else block_prob
-=======
     session = None
 
 
@@ -275,16 +186,9 @@ def verify_claim(request: GuardrailRequest):
     confidence = pass_probability if predicted_label == 0 else block_probability
 
     latency_ms = (time.perf_counter() - start_time) * 1000
->>>>>>> 57d34f5 (Add Dockerized ONNX guardrail implementation)
 
     return GuardrailResponse(
         verdict=verdict,
         confidence=round(confidence, 4),
-<<<<<<< HEAD
         latency_ms=round(latency_ms, 2)
-=======
-        pass_probability=round(pass_probability, 4),
-        block_probability=round(block_probability, 4),
-        latency_ms=round(latency_ms, 2),
->>>>>>> 57d34f5 (Add Dockerized ONNX guardrail implementation)
     )
