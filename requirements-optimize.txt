@@ -1,0 +1,4 @@
+# Development only; not needed to serve the exported model.
+-r requirements.txt
+torch
+onnx

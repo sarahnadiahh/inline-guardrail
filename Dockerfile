@@ -21,8 +21,10 @@ RUN python -c "from transformers import AutoTokenizer; AutoTokenizer.from_pretra
 
 # Copy application code and the ONNX dynamic model
 COPY app.py .
-COPY guardrail_model ./guardrail_finetuned
+COPY guardrail_model ./guardrail_model
 COPY guardrail_finetuned_phase5_int8.onnx .
+COPY guardrail_phase5_int8.onnx .
+COPY guardrail_nli_dynamic_int8.onnx .
 
 EXPOSE 8000
 
