@@ -11,3 +11,9 @@ guardrail_model/
 
 .ipynb_checkpoints/
 Dockerfile.test
+.env
+.env.*
+!.env.example
+training_runs/
+training_data/_cache/
+training_data/anli_*/

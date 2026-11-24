@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Inline — Grounded answers, checked.</title>
+  <link rel="stylesheet" href="/demo-assets/style.css">
+  <script src="/demo-assets/script.js" defer></script>
+  <script src="/demo-assets/review.js" defer></script>
+</head>
+<body>
+  <header class="topbar"><a class="brand" href="/" aria-label="Inline home"><span class="logo">i<span>↗</span></span>inline<span class="brand-light"> / guardrail</span></a><span class="connection" id="connection">Connecting…</span></header>
+  <main>
+    <div class="intro"><div><div class="eyebrow">IPADKIDZ / CAPSTONE DEMO</div><h1>A second look.<br><span>Before the answer goes out.</span></h1><p>Ask a question. Check the answer against web sources or your lecture slides.</p></div><div class="flow"><span>01 <b>Sources</b></span><i>→</i><span>02 <b>Answer</b></span><i>→</i><span>03 <b>Verify</b></span></div></div>
+    <div class="workspace">
+      <section class="input-panel" aria-labelledby="input-title">
+        <div class="panel-heading"><h2 id="input-title">Set up your check</h2><span class="small-label">01 / INPUT</span></div>
+        <div class="tabs" role="group" aria-label="Answer source"><button type="button" class="tab active" id="gemini-tab" aria-pressed="true">Ask the web</button><button type="button" class="tab" id="pdf-tab" aria-pressed="false">Check lecture slides</button></div>
+        <form id="demo-form">
+          <div id="pdf-group" hidden>
+            <label for="pdf-file">Lecture slides PDF</label>
+            <input id="pdf-file" type="file" accept="application/pdf,.pdf">
+            <p class="hint">One text-based PDF, up to 12 MB / 150 pages. The PDF and question are sent to Gemini. The answer is checked locally against extracted slide text.</p>
+          </div>
+          <div id="model-group">
+            <div class="label-row"><label for="gemini-model">Gemini model</label><button id="refresh-models" class="text-button" type="button">Refresh models</button></div>
+            <select id="gemini-model" aria-describedby="models-note"><option value="">Use server default</option></select>
+            <p class="hint" id="models-note" role="status">Loading models from Google…</p>
+          </div>
+          <div id="question-group"><label for="question">Your question</label><input id="question" maxlength="1000" value="What is the role of a network interface card?" required></div>
+          <button class="submit" id="submit" type="submit"><span id="submit-label">Generate & verify</span><span aria-hidden="true">↗</span></button>
+          <p class="privacy" id="mode-note">Ask a web question, or upload slides and ask Gemini. The selected input is sent to Google.</p>
+        </form>
+        <div id="error" class="error" role="alert" hidden></div>
+      </section>
+      <section class="result-panel" aria-labelledby="result-title" aria-busy="false" id="result-panel">
+        <div class="panel-heading"><h2 id="result-title">The checkpoint</h2><span class="small-label">02 / RESULT</span></div>
+        <div id="empty" class="empty"><div class="checkpoint-icon">✓</div><h3>Every answer deserves a check.</h3><p>Ask a question or upload slides and ask about them.<br>Inspect the answer and its evidence.</p><div class="legend"><span><i class="dot green"></i>Supported</span><span><i class="dot red"></i>Blocked</span><span><i class="dot amber"></i>Abstained</span></div></div>
+        <div id="loading" class="empty" role="status" hidden><div class="spinner"></div><h3 id="loading-title">Asking Gemini & checking…</h3><p>The answer will appear after verification.<br>Gemini may take a moment to respond.</p></div>
+        <div id="result" hidden aria-live="polite">
+          <div class="verdict-row"><span id="verdict" class="badge"></span><span id="result-model" class="small-label"></span></div>
+          <h3 id="result-heading"></h3><p id="explanation" class="explanation"></p>
+          <div class="answer-card"><div class="label-row"><span class="small-label" id="answer-title">GEMINI’S DRAFT</span><button id="copy" class="text-button" type="button">Copy text</button></div><p id="answer-text"></p></div>
+          <div id="probability"><div class="label-row"><span>Model support score</span><b id="score"></b></div><div class="meter"><div id="meter-fill"></div></div><p class="hint">A model estimate, not a guarantee of correctness.</p></div>
+          <div class="metrics"><div><span>Guardrail</span><strong id="guardrail-time"></strong></div><div><span>Gemini</span><strong id="gemini-time"></strong></div><div><span>Total server time</span><strong id="total-time"></strong></div></div>
+          <p class="inspection">Demo inspection: blocked drafts remain visible here for review. Abstentions are not classified as factual answers.</p>
+          <div id="pdf-evidence" hidden></div><div id="web-sources" hidden></div><iframe id="search-suggestions" title="Google Search suggestions" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" hidden></iframe>
+        </div>
+      </section>
+    </div>
+    <section class="review-panel" aria-labelledby="review-title">
+      <div class="label-row"><h2 id="review-title">Your evaluation examples</h2><button type="button" id="export-reviews" class="text-button">Download test set</button></div>
+      <p class="hint">Aim for 5 supported and 5 deliberately incorrect examples. Open “Review this check” below a result, choose the evidence and expected verdict, then test and save. Excerpts are saved in this browser; download a copy before changing browsers or clearing storage.</p>
+      <p id="review-summary" role="status"></p>
+    </section>
+    <footer><span>Evidence alongside every check.</span><a href="/docs">API documentation ↗</a></footer>
+  </main>
+</body>
+</html>

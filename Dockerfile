@@ -20,7 +20,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 RUN python -c "from transformers import AutoTokenizer; AutoTokenizer.from_pretrained('cross-encoder/nli-distilroberta-base')"
 
 # Copy application code and the ONNX dynamic model
-COPY app.py .
+COPY app.py demo_routes.py gemini_guardrail.py pdf_evidence.py web_evidence.py ./
+COPY static/demo ./static/demo
 COPY guardrail_model ./guardrail_model
 COPY guardrail_finetuned_phase5_int8.onnx .
 COPY guardrail_phase5_int8.onnx .

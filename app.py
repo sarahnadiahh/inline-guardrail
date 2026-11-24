@@ -6,6 +6,7 @@ import onnxruntime as ort
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from transformers import AutoTokenizer
 
@@ -244,3 +245,17 @@ def guardrail_probabilities(probabilities, mode):
         # Original cross-encoder/nli-distilroberta-base label order.
         return float(probabilities[1]), float(probabilities[0] + probabilities[2])
     return float(probabilities[0]), float(probabilities[1])
+
+
+def validate_demo_pair(context, response):
+    if tokenizer is None or session is None:
+        raise HTTPException(503, "The guardrail is not ready yet.")
+    encoded = tokenizer(context, response, truncation=False)
+    if len(encoded["input_ids"]) > MAX_LENGTH:
+        raise HTTPException(400, "This demo supports 512 tokens per reference/answer pair. Shorten the text and try again.")
+
+
+from demo_routes import create_demo_router
+
+app.include_router(create_demo_router(verify_claim, GuardrailRequest, validate_demo_pair))
+app.mount("/demo-assets", StaticFiles(directory=ROOT / "static" / "demo"), name="demo-assets")
