@@ -38,6 +38,31 @@ class Pair(BaseModel):
 
 
 class PDFTests(unittest.TestCase):
+    def test_definition_passage_preserves_source_and_negation(self):
+        text = 'Lecture title\n\u2022 Icons: Small pictures representing objects and actions.\n\u2022 Icons are not always text labels.\n10'
+        chunks = chunks_for_pages([{'page': 10, 'text': text}])
+        focused = [c for c in chunks if c.get('passage_kind') == 'definition_bullet']
+        self.assertEqual(len(focused), 1)
+        self.assertEqual(focused[0]['page'], 10)
+        self.assertIn(focused[0]['excerpt'], text)
+        self.assertEqual(focused[0]['excerpt'], 'Icons: Small pictures representing objects and actions.')
+
+    def test_pronoun_definition_is_not_detached_from_subject(self):
+        chunks = chunks_for_pages([{'page': 1, 'text': 'Touch interfaces\n\u2022 It: detects contact.'}])
+        # A syntactic definition is allowed only with an explicit noun subject.
+        self.assertFalse(any(c.get('passage_kind') == 'definition_bullet' for c in chunks))
+    @patch('demo_routes.gemini_settings', side_effect=AssertionError('Local check must not access Gemini settings'))
+    @patch('demo_routes.generate_answer', side_effect=AssertionError('Local check must not call Gemini'))
+    def test_manual_pdf_works_without_key_or_generation_quota(self, generate, settings):
+        verify=Mock();verify.return_value.model_dump.return_value={'verdict':'PASS','pass_probability':.9,'latency_ms':1}
+        app=FastAPI();app.include_router(create_demo_router(verify,Pair,Mock()))
+        response=TestClient(app).post('/v1/demo/pdf',json={'filename':'slides.pdf','pdf_base64':base64.b64encode(sample_pdf()).decode(),
+            'answer':'A device driver handles hardware interrupts.'})
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(response.json()['verdict'],'PASS')
+        self.assertIsNone(response.json()['gemini_model'])
+        generate.assert_not_called();settings.assert_not_called()
+
     def test_topic_retrieval_is_stable_across_coverage_wording(self):
         chunks = [{'page': 15, 'excerpt': 'Natural User Interface. It allows people to interact naturally. Touch, gesture and voice.'},
                   {'page': 18, 'excerpt': 'Eye-gaze interface can provide input in multimodal systems.'},
@@ -46,6 +71,7 @@ class PDFTests(unittest.TestCase):
         for claim in ['The types of interfaces include Multimodal Interface.',
                       'The interfaces covered include Multimodal Interfaces.',
                       'The lecture covers Multimodal Interface.',
+                      'One type of interface is the Multimodal Interface.',
                       'The provided slides discuss Multimodal Interfaces.']:
             found = retrieve(chunks, claim, 'What are the types of interfaces?')
             self.assertNotIn(15, [c['page'] for c in found])

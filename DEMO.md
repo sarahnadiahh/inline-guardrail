@@ -38,6 +38,22 @@ question; source pages are fetched by a separate session without the API key.
 
 ## Check lecture slides
 
+### Local checks when Gemini quota is exhausted
+
+Open http://127.0.0.1:8000/?mode=pdf&manual=1 and leave
+**Check my own answer locally — no Gemini quota** selected. Upload the PDF and
+write a short claim yourself or paste an earlier answer, then select
+**Check slides locally**. This entry path does not call model discovery or
+Gemini generation; it uses only the local health and PDF verification endpoints.
+No API key is needed. Keep the local server running with the verifier you want
+to evaluate. Use the review controls to label and save examples afterward.
+
+For an incorrect example, alter a fact or reverse the roles, then check its
+expected label yourself against the PDF. Human-written examples are useful for
+verifier diagnostics but should not be reported as a measured Gemini error rate.
+Uncheck the local option to return to Gemini-generated PDF answers when quota
+is available. That mode sends the PDF/question to Google as described below.
+
 PDF generation now uses a structured JSON schema: `status` plus up to 12
 standalone factual `claims`. The server constructs the visible bullet answer
 from those claims and sends the same claims to verification. It does not ask

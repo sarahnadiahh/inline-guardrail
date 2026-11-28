@@ -3,10 +3,30 @@ import tempfile
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from gemini_guardrail import generate_answer, check_answer, read_local_settings, list_text_models, parse_claim_response
+from gemini_guardrail import generate_answer, check_answer, read_local_settings, list_text_models, parse_claim_response, provider_error_details
 
 
 class GeminiFlowTests(unittest.TestCase):
+    def test_search_quota_explains_separate_access_without_retry(self):
+        session = Mock()
+        response = session.post.return_value
+        response.ok = False
+        response.status_code = 429
+        response.json.return_value = {'error': {'message': 'Quota exceeded'}}
+        with self.assertRaisesRegex(RuntimeError, 'Search has separate tier and quota'):
+            generate_answer(session, 'fake-key', 'model', '', 'Question?', web=True)
+        self.assertEqual(session.post.call_count, 1)
+
+    def test_structured_quota_details_are_redacted_and_malformed_entries_ignored(self):
+        result = provider_error_details({'error': {'details': [
+            {'@type': 'google.rpc.QuotaFailure', 'violations': None},
+            {'@type': 'google.rpc.QuotaFailure', 'violations': [
+                {'quotaMetric': 'search', 'description': 'secret-key', 'quotaDimensions': {'model': 'test'}}]},
+            {'@type': 'google.rpc.RetryInfo', 'retryDelay': '60s'}]}}, 'secret-key', 'test', True)
+        self.assertEqual(result['retry_delay'], '60s')
+        self.assertEqual(result['quota_violations'][0]['quotaMetric'], 'search')
+        self.assertNotIn('secret-key', str(result))
+
     def test_structured_output_contains_only_checked_facts(self):
         result = parse_claim_response('{"status":"answer","claims":["The lecture covers natural user interfaces.","Robots and drones are mentioned."]}')
         self.assertEqual(result['answer'], '- The lecture covers natural user interfaces.\n- Robots and drones are mentioned.')

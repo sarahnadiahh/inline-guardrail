@@ -31,6 +31,51 @@ def read_local_settings(path):
     return settings
 
 
+def safe_provider_text(value, key, limit=500):
+    """Redact before truncation; never expose configured or API-shaped keys."""
+    text = value if isinstance(value,str) else str(value)
+    if key:
+        text = text.replace(key,'[REDACTED]')
+    text = re.sub(r'AIza[\w-]+','[REDACTED]',text)
+    return ' '.join(text.split())[:limit]
+
+
+def provider_error_details(payload, key, model, web=False):
+    """Keep useful quota/retry fields that a generic provider message omits."""
+    result = {'model':safe_provider_text(model,key,150),'google_search':bool(web)}
+    error = payload.get('error',{}) if isinstance(payload,dict) else {}
+    if not isinstance(error,dict):
+        return result
+    if isinstance(error.get('message'),str):
+        result['message'] = safe_provider_text(error['message'],key)
+    violations = []
+    details = error.get('details',[])
+    for detail in details if isinstance(details,list) else []:
+        if not isinstance(detail,dict):
+            continue
+        kind = detail.get('@type','')
+        if isinstance(kind,str) and kind.endswith('QuotaFailure'):
+            entries = detail.get('violations',[])
+            for violation in entries[:6] if isinstance(entries,list) else []:
+                if not isinstance(violation,dict):continue
+                clean = {name:safe_provider_text(violation[name],key,250)
+                         for name in ('quotaMetric','quotaId','quotaValue','description') if name in violation}
+                dimensions = violation.get('quotaDimensions',{})
+                if isinstance(dimensions,dict):
+                    clean['dimensions'] = {safe_provider_text(k,key,100):safe_provider_text(v,key,150)
+                                           for k,v in list(dimensions.items())[:8]}
+                violations.append(clean)
+        elif isinstance(kind,str) and kind.endswith('RetryInfo') and isinstance(detail.get('retryDelay'),str):
+            result['retry_delay'] = safe_provider_text(detail['retryDelay'],key,50)
+        elif isinstance(kind,str) and kind.endswith('ErrorInfo'):
+            result['reason'] = safe_provider_text(detail.get('reason',''),key,150)
+            metadata = detail.get('metadata',{})
+            if isinstance(metadata,dict):
+                result['project_consumer'] = safe_provider_text(metadata.get('consumer',''),key,150)
+    if violations:result['quota_violations'] = violations[:6]
+    return result
+
+
 def parse_claim_response(text):
     """Use only explicitly declared claims as the displayed, verified answer."""
     try:
@@ -110,15 +155,19 @@ def generate_answer(session, key, model, context, question, api="generate", web=
             404: "Model or API endpoint not found, or unavailable to your project.",
             429: "Quota or rate limit reached. Check your project quota/billing in AI Studio.",
         }.get(response.status_code, "Google's API returned an error. Try again later.")
-        detail = ""
+        if response.status_code == 429 and web:
+            guidance = ('Google Search access or quota was rejected. Search has separate tier and quota '
+                        'requirements from ordinary text generation. Check Search availability for this '
+                        'model and your project billing; a low text-usage count does not establish Search access. '
+                        'You can still use local PDF/answer checks without Google Search.')
         try:
-            message = response.json().get("error", {}).get("message", "")
-            if isinstance(message, str):
-                message = re.sub(r"AIza[\w-]+", "[REDACTED]", message.replace(key, "[REDACTED]"))
-                detail = " Google says: " + " ".join(message.split())[:500] if message else ""
+            details = provider_error_details(response.json(),key,model,web)
         except (ValueError, AttributeError):
-            pass
-        raise RuntimeError(f"Gemini returned HTTP {response.status_code}. {guidance}{detail}")
+            details = provider_error_details({},key,model,web)
+        message = details.pop('message','')
+        detail = (' Google says: '+message) if message else ''
+        diagnostics = json.dumps(details,ensure_ascii=True)
+        raise RuntimeError(f"Gemini returned HTTP {response.status_code}. {guidance}{detail} Request details: {diagnostics}")
     data = response.json()
     if api == "generate":
         candidates = data.get("candidates", [])

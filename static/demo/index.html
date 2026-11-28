@@ -17,9 +17,15 @@
         <div class="tabs" role="group" aria-label="Answer source"><button type="button" class="tab active" id="gemini-tab" aria-pressed="true">Ask the web</button><button type="button" class="tab" id="pdf-tab" aria-pressed="false">Check lecture slides</button></div>
         <form id="demo-form">
           <div id="pdf-group" hidden>
+            <label class="offline-toggle"><input id="pdf-local" type="checkbox" checked> Check my own answer locally — no Gemini quota</label>
             <label for="pdf-file">Lecture slides PDF</label>
             <input id="pdf-file" type="file" accept="application/pdf,.pdf">
-            <p class="hint">One text-based PDF, up to 12 MB / 150 pages. The PDF and question are sent to Gemini. The answer is checked locally against extracted slide text.</p>
+            <p class="hint" id="pdf-note">One text-based PDF, up to 12 MB / 150 pages. In local mode, the PDF and answer are checked on this server without calling Gemini.</p>
+          </div>
+          <div id="manual-answer-group" hidden>
+            <label for="manual-answer">Answer to check</label>
+            <textarea id="manual-answer" rows="4" maxlength="8000" placeholder="Write a short claim yourself, or paste an answer you already have."></textarea>
+            <p class="hint">Try a supported claim, then change a fact or reverse the roles to make an incorrect example. Judge the expected label against your slides.</p>
           </div>
           <div id="model-group">
             <div class="label-row"><label for="gemini-model">Gemini model</label><button id="refresh-models" class="text-button" type="button">Refresh models</button></div>
@@ -35,7 +41,7 @@
       <section class="result-panel" aria-labelledby="result-title" aria-busy="false" id="result-panel">
         <div class="panel-heading"><h2 id="result-title">The checkpoint</h2><span class="small-label">02 / RESULT</span></div>
         <div id="empty" class="empty"><div class="checkpoint-icon">✓</div><h3>Every answer deserves a check.</h3><p>Ask a question or upload slides and ask about them.<br>Inspect the answer and its evidence.</p><div class="legend"><span><i class="dot green"></i>Supported</span><span><i class="dot red"></i>Blocked</span><span><i class="dot amber"></i>Abstained</span></div></div>
-        <div id="loading" class="empty" role="status" hidden><div class="spinner"></div><h3 id="loading-title">Asking Gemini & checking…</h3><p>The answer will appear after verification.<br>Gemini may take a moment to respond.</p></div>
+        <div id="loading" class="empty" role="status" hidden><div class="spinner"></div><h3 id="loading-title">Asking Gemini & checking…</h3><p>Results appear after checking. Local mode uses your CPU; Gemini mode also waits for Google.</p></div>
         <div id="result" hidden aria-live="polite">
           <div class="verdict-row"><span id="verdict" class="badge"></span><span id="result-model" class="small-label"></span></div>
           <h3 id="result-heading"></h3><p id="explanation" class="explanation"></p>

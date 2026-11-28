@@ -53,6 +53,17 @@ def chunks_for_pages(pages):
             chunks.append({'page': page['page'], 'excerpt': page['text'][words[start].start():words[stop - 1].end()]})
             if stop == len(words):
                 break
+        # A self-contained definition can be obscured by unrelated slide headings.
+        # Preserve its literal source span; never invent a subject for pronoun bullets.
+        bullets = list(re.finditer(r'(?m)^[ \t]*[\uE000-\uF8FF\u2022\u25a0\u25a1\u25cf][ \t]*', page['text']))
+        for index, bullet in enumerate(bullets):
+            end = bullets[index + 1].start() if index + 1 < len(bullets) else len(page['text'])
+            excerpt = page['text'][bullet.end():end].strip()
+            if (re.match(r'[A-Za-z][A-Za-z -]{0,70}:\s+\S', excerpt)
+                    and not re.match(r'(?:it|they|this|these|those|he|she):', excerpt, re.I)
+                    and len(excerpt.split()) <= 90
+                    and not any(c['page'] == page['page'] and c['excerpt'] == excerpt for c in chunks)):
+                chunks.append({'page': page['page'], 'excerpt': excerpt, 'passage_kind': 'definition_bullet'})
     return chunks
 
 
@@ -67,6 +78,12 @@ def topic_words(text):
 
 def coverage_topic(claim):
     """Extract the topic after a coverage verb, independent of the introductory wording."""
+    membership = re.fullmatch(
+        r'One (?:type|kind) of (?:interface|prototype|system) is (?:the |an? )?'
+        r'([A-Za-z-]+(?:\s+[A-Za-z-]+){0,7})\.?', claim.strip(), re.I)
+    if membership and not re.search(
+            r'\b(?:not|never|only|always|must|can|cannot|will|without)\b', membership[1], re.I):
+        return topic_words(membership[1])
     match = re.fullmatch(r'(.+?)\b(?:includes?|covers?|describe[sd]?|discuss(?:es)?|will learn)\s+(.+?)\.?', claim.strip(), re.I)
     if not match:
         return []

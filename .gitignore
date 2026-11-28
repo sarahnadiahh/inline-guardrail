@@ -17,3 +17,24 @@ Dockerfile.test
 training_runs/
 training_data/_cache/
 training_data/anli_*/
+training_data/wanli_hans_pilot/
+training_data/paws_review_pilot/
+training_data/deberta_paraphrase_mix*/
+training_data/deberta_voice_mix/
+
+# Local corpora, lecture excerpts, reviews, and generated evaluation outputs.
+/training_data/*
+!/training_data/format.example.jsonl
+/evaluation/*/
+!/evaluation/domain_training_plan/
+/evaluation/domain_training_plan/*
+!/evaluation/domain_training_plan/PLAN.md
+/Microsoft/
+*.pdf
+*.docx
+*.safetensors
+*.pt
+*.pth
+/latency_comparison.json
+/semantic_results*.json
+/slide_accuracy_comparison.json

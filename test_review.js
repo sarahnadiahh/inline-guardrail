@@ -17,3 +17,11 @@ assert.throws(()=>makeCase('','PASS',evidence,blocked,'Slides.pdf'));
 const jsonl=[falseBlock,correctBlock].map(c=>JSON.stringify(c)).join('\n');
 assert.equal(JSON.parse(jsonl.split('\n')[0]).label,0);
 console.log('Review-data checks passed: labels, provenance, error counts, validation, JSONL compatibility.');
+
+for (const [nli, verdict] of [["entailment","PASS"],["contradiction","BLOCK"],["neutral","BLOCK"]]) {
+ const row=makeCase("Claim",verdict,evidence,blocked,"Slides.pdf",nli);
+ assert.equal(JSON.parse(JSON.stringify(row)).nli_label,nli);
+ assert.equal(row.label,verdict==="PASS"?0:1);
+}
+assert.throws(()=>makeCase("Claim","PASS",evidence,blocked,"Slides.pdf","neutral"));
+assert.throws(()=>makeCase("Claim","BLOCK",evidence,blocked,"Slides.pdf","unknown"));
