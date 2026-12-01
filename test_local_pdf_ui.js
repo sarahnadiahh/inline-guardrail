@@ -29,5 +29,24 @@ const context={document:{getElementById:id=>elements[id],querySelectorAll:()=>[]
  assert.equal(payload.question,'');
  assert.equal(payload.model,null);
  assert.equal(elements['answer-title'].textContent,'YOUR ANSWER (LOCAL CHECK)');
+ // Both new reference-text paths route locally, never to Search.
+ elements['reference-text'].value='The library closes at 8 PM.';
+ elements['manual-answer'].value='The library closes at 8 PM.';
+ vm.runInNewContext("setMode('text')",context);
+ assert.equal(elements['text-group'].hidden,false);
+ assert.equal(elements['pdf-file'].required,false);
+ await elements['demo-form'].onsubmit({preventDefault(){}});
+ assert.equal(calls.at(-1).url,'/v1/demo/text');
+ assert.equal(JSON.parse(calls.at(-1).options.body).mode,'manual');
+ elements['gemini-model'].options=[{},{}];
+ elements['pdf-local'].checked=false;
+ elements.question.value='When does the library close?';
+ vm.runInNewContext("setMode('text')",context);
+ assert.equal(elements.question.required,true);
+ await elements['demo-form'].onsubmit({preventDefault(){}});
+ const generatedPayload=JSON.parse(calls.at(-1).options.body);
+ assert.equal(generatedPayload.mode,'gemini');
+ assert.equal(generatedPayload.context,'The library closes at 8 PM.');
+ assert.equal(calls.some(c=>c.url==='/v1/demo/web'),false);
  console.log('Local PDF UI passed: no model discovery/generation call, manual payload, local-answer label.');
 })().catch(error=>{console.error(error);process.exitCode=1;});

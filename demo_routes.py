@@ -12,7 +12,6 @@ from pydantic import BaseModel, Field
 
 from gemini_guardrail import generate_answer, read_local_settings, list_text_models
 from pdf_evidence import check_pdf_answer, extract_pages, MAX_BYTES
-from web_evidence import check_web_answer
 
 ROOT = Path(__file__).resolve().parent
 
@@ -33,11 +32,6 @@ class PDFRequest(BaseModel):
     model: str | None = Field(default=None, pattern=r'^gemini-[A-Za-z0-9._-]+$', max_length=150)
 
 
-class WebRequest(BaseModel):
-    question: str = Field(min_length=1, max_length=1000)
-    model: str | None = Field(default=None, pattern=r'^gemini-[A-Za-z0-9._-]+$', max_length=150)
-
-
 def gemini_settings():
     settings = read_local_settings(ROOT / ".env")
     key = settings.get("GEMINI_API_KEY", os.getenv("GEMINI_API_KEY", "")).strip()
@@ -54,28 +48,53 @@ def create_demo_router(verify, request_class, validate_pair):
     def home():
         return FileResponse(ROOT / "static" / "demo" / "index.html")
 
-    @router.post('/v1/demo/web')
-    def web_demo(request: WebRequest):
-        if not request.question.strip():
-            raise HTTPException(400, 'Enter a question first.')
-        validate_pair('Source text.', 'Check.')
+    @router.post('/v1/demo/text')
+    def text_demo(request: DemoRequest):
         start = time.perf_counter()
+        context = request.context.strip()
+        if not context:
+            raise HTTPException(400, 'Add reference text first.')
+        validate_pair('Source text.', 'Check.')
+        answer = request.answer.strip()
+        model = None
+        generation_ms = None
+        claims = None
         try:
-            key, default = gemini_settings()
-            model = request.model or default
-            with requests.Session() as remote:
-                generated = generate_answer(remote, key, model, '', request.question, web=True)
-            generation_ms = round((time.perf_counter() - start) * 1000, 2)
-            if generated['answer'].strip().rstrip('.') == 'INSUFFICIENT_INFORMATION':
-                result = {'verdict': 'ABSTAIN', 'checks': [], 'sources': generated['sources'], 'warning': 'Gemini declined to answer.'}
+            if request.mode == 'gemini':
+                if not request.question.strip():
+                    raise ValueError('Enter a question about the reference.')
+                key, default = gemini_settings()
+                model = request.model or default
+                generation_start = time.perf_counter()
+                with requests.Session() as remote:
+                    generated = generate_answer(remote, key, model, context, request.question, structured=True)
+                if not isinstance(generated, dict) or 'claims' not in generated or 'answer' not in generated:
+                    raise RuntimeError('Gemini did not return structured claims. No answer was verified.')
+                answer, claims = generated['answer'], generated['claims']
+                generation_ms = round((time.perf_counter()-generation_start)*1000, 2)
+            if not answer:
+                raise ValueError('Enter an answer to check.')
+            if answer.strip().rstrip('.') == 'INSUFFICIENT_INFORMATION':
+                result = {'verdict':'ABSTAIN', 'answer':'The reference does not provide enough information.',
+                          'checks':[], 'warning':'Gemini declined to answer. No factual claim was checked.'}
             else:
-                result = check_web_answer(generated, request.question, verify, request_class, validate_pair)
-            return {**result, **generated, 'sources': result['sources'], 'generation_ms': generation_ms,
-                    'gemini_model': model, 'total_ms': round((time.perf_counter() - start) * 1000, 2)}
+                result = check_pdf_answer(b'', answer, request.question, verify, request_class,
+                                          validate_pair, pages=[{'page':1,'text':context}], structured_claims=claims)
+                result['warning'] = 'Checked retrieved passages from your reference text. Missing support is not proof of falsehood.'
+                for check in result['checks']:
+                    for evidence in check['evidence']:
+                        evidence.pop('page', None)
+                        evidence['title'] = 'Reference text'
+            return {**result, 'source_kind':'text', 'generation_ms':generation_ms, 'gemini_model':model,
+                    'structured_claims':claims, 'total_ms':round((time.perf_counter()-start)*1000,2)}
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from error
         except RuntimeError as error:
             raise HTTPException(502, str(error)) from error
-        except (requests.RequestException, OSError, ValueError) as error:
-            raise HTTPException(502, 'Web generation failed. This model may not support Google Search or your project may lack quota. Try another model.') from error
+        except requests.RequestException as error:
+            raise HTTPException(502, 'Could not reach Gemini. Try again or use a local answer check.') from error
+        except OSError as error:
+            raise HTTPException(503, 'Could not read Gemini settings.') from error
 
     @router.post('/v1/demo/pdf')
     def pdf_demo(request: PDFRequest):

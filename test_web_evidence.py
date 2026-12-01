@@ -52,11 +52,12 @@ class WebTests(unittest.TestCase):
 
     @patch('demo_routes.gemini_settings', return_value=('fake-key', 'gemini-test'))
     @patch('demo_routes.generate_answer', return_value={'answer': 'A NIC connects to a network.', 'sources': [], 'search_html': '', 'search_queries': []})
-    def test_web_endpoint_needs_no_reference(self, generate, settings):
+    def test_retired_web_endpoint_does_not_call_provider(self, generate, settings):
         app = FastAPI(); app.include_router(create_demo_router(Mock(), Pair, Mock()))
         result = TestClient(app).post('/v1/demo/web', json={'question': 'What is a NIC?'})
-        self.assertEqual(result.status_code, 200)
-        self.assertEqual(result.json()['verdict'], 'UNVERIFIED')
+        self.assertEqual(result.status_code, 404)
+        generate.assert_not_called()
+        settings.assert_not_called()
 
 
 if __name__ == '__main__': unittest.main()

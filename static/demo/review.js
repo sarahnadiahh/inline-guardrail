@@ -15,7 +15,7 @@ function update(){const s=summary(load());document.getElementById('review-summar
 root.addReviewControls=function(card,check,data){
  if(!check.evidence?.length)return;
  const details=node('details');details.className='review-controls';details.append(node('summary','Review this check / create a test example'));
- const help=node('p','Read the actual slide first. Edit the statement to create an incorrect example if needed. Label only the chosen passage: supported, contradicted, or not enough information. Choose the same source document name for every page from that document. This does not call Gemini.');help.className='hint';
+ const help=node('p','Read the actual source first. Edit the statement to create an incorrect example if needed. Label only the chosen passage: supported, contradicted, or not enough information. Choose the same source document name for every page from that document. This does not call Gemini.');help.className='hint';
  const text=node('textarea');text.rows=3;text.maxLength=4000;text.value=check.model_statement||check.statement;text.setAttribute('aria-label','Statement to evaluate');
  const passage=node('select');passage.setAttribute('aria-label','Evidence passage');passage.add(new Option('Choose the correct evidence passage',''));
  check.evidence.forEach((e,i)=>passage.add(new Option(e.page?`PDF page ${e.page}: ${e.excerpt.slice(0,60)}`:e.title||e.url,String(i))));

@@ -7,6 +7,17 @@ from gemini_guardrail import generate_answer, check_answer, read_local_settings,
 
 
 class GeminiFlowTests(unittest.TestCase):
+    def test_structured_reference_generation_has_no_search_tool(self):
+        session=Mock();response=session.post.return_value
+        response.ok=True;response.status_code=200
+        response.json.return_value={'candidates':[{'finishReason':'STOP','content':{'parts':[
+            {'text':'{"status":"answer","claims":["The gate is open."]}'}]}}]}
+        result=generate_answer(session,'fake-key','gemini-test','The gate is open.','Describe the gate.',structured=True)
+        payload=session.post.call_args.kwargs['json']
+        self.assertNotIn('tools',payload)
+        self.assertEqual(payload['generationConfig']['responseMimeType'],'application/json')
+        self.assertIn('The gate is open.',payload['contents'][0]['parts'][0]['text'])
+        self.assertEqual(result['claims'],['The gate is open.'])
     def test_search_quota_explains_separate_access_without_retry(self):
         session = Mock()
         response = session.post.return_value
