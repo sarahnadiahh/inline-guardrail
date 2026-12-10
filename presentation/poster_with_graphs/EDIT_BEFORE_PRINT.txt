@@ -1,0 +1,8 @@
+A0 portrait, 841 x 1189 mm. Print the PDF at actual size (100%).
+Blue/white two-column design follows the supplied Inline_Guardrail_A0_Poster.pdf.
+Author and affiliation follow the supplied version; confirm the full team author list before printing.
+Corrected workflow: PDF extraction -> Gemini draft/abstain -> per-claim retrieval -> NLI verification.
+The 39-case post-hoc result is supplementary; the 40-case comparison remains visible.
+The ten-scenario audit is explicitly user-reported and distinct from the saved 36-case PDF evaluation.
+Scores and latency bars use the project evaluation records. Semantic citation review remains pending.
+PPTX text, diagrams and tables are editable; supplied graphs are embedded unchanged when selected.

@@ -116,6 +116,8 @@ def main():
     parser.add_argument('--data', type=Path)
     parser.add_argument('--output', type=Path, default=OUT)
     parser.add_argument('--dataset-note', help='Required provenance/limitations for a custom dataset')
+    parser.add_argument('--deberta-candidate', type=Path,
+                        help='Compare pretrained, current, and candidate DeBERTa using the same PyTorch backend')
     args = parser.parse_args()
     if args.data and not args.dataset_note:
         parser.error('--dataset-note is required with --data')
@@ -148,6 +150,12 @@ def main():
         ('finetuned-deberta-onnx', 'onnx', ROOT/'training_runs/deberta_voice_run1/optimized/deberta_fp32.onnx',
          ROOT/'training_runs/deberta_voice_run1/optimized'),
     ]
+    if args.deberta_candidate:
+        specs = [
+            ('pretrained-deberta', 'torch', 'cross-encoder/nli-deberta-v3-small', 'cross-encoder/nli-deberta-v3-small'),
+            ('current-deberta', 'torch', ROOT/'training_runs/deberta_voice_run1/model', ROOT/'training_runs/deberta_voice_run1/model'),
+            ('candidate-deberta', 'torch', args.deberta_candidate, args.deberta_candidate),
+        ]
     for name, backend, source, tok_source in specs:
         print(f'Loading {name}...', flush=True)
         tokenizer = AutoTokenizer.from_pretrained(tok_source, local_files_only=True)
@@ -201,12 +209,13 @@ def main():
         for r in entry['results']:
             if (r['verdict']=='PASS') != (r['label']==0):
                 errors.append({'model':name, **r})
-    lines += ['', 'The nli-fast comparison changes architecture and backend. The pretrained DeBERTa comparison also changes backend; latency differences do not isolate fine-tuning.',
+    lines += ['', ('All three DeBERTa models use the same PyTorch FP32 backend and fixed threshold.' if args.deberta_candidate else 'The nli-fast comparison changes architecture and backend. The pretrained DeBERTa comparison also changes backend; latency differences do not isolate fine-tuning.'),
               '', 'Review labels before drawing conclusions. Keep this set out of future training if it remains an evaluation set.']
     (OUT/'summary.md').write_text('\n'.join(lines)+'\n', encoding='utf-8')
     if errors:
         with (OUT/'errors.csv').open('w',encoding='utf-8-sig',newline='') as f:
-            writer=csv.DictWriter(f,fieldnames=list(errors[0])); writer.writeheader(); writer.writerows(errors)
+            fields=list(dict.fromkeys(key for row in errors for key in row))
+            writer=csv.DictWriter(f,fieldnames=fields); writer.writeheader(); writer.writerows(errors)
     print(f'Report: {report_path}', flush=True)
 
 

@@ -1,0 +1,9 @@
+{
+  "original_report_sha256": "157f1a0ff5f1e38051690bee232681d9efc1e7c4db1ecf6e3ce3712e0e473fbc",
+  "heldout_details_sha256": "40f04a7f4ae9728193614825a438832d627a18d669a1d0dcd3b1e07fc2b55606",
+  "heldout_dataset_sha256": "9bfcca3575516a95400819a99754b01ddde91ad31a72d7a203fd981f04545a5a",
+  "benchmark_sha256": "f99e262c681eb369ad72bdfd77914c8d8701b1776350d972f937dbbf6af36db6",
+  "note": "Original DOCX and held-out labels/scores unchanged. The ten-case audit is retained as user-reported, not independently reproduced. PyTorch checkpoint identity requires the original run command/log. Corrected benchmark is a fresh run and replaces the submitted performance table in this revision.",
+  "replaced_paragraphs": 24,
+  "revised_docx": "C:\\Users\\User\\Downloads\\inline-guardrail\\reports\\final_evaluation_review\\Inline Guardrail Evaluation Report - Corrected.docx"
+}

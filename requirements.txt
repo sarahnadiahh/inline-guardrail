@@ -1,7 +1,9 @@
-fastapi
-uvicorn
-transformers
-onnxruntime
-numpy
-requests
-pypdf>=7.1.1,<8
+fastapi==0.143.0
+uvicorn==0.54.0
+pydantic==2.14.1
+onnxruntime==1.31.0
+transformers==4.46.3
+tokenizers==0.20.3
+numpy==1.26.2
+requests>=2.32,<3
+pypdf>=6,<7

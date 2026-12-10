@@ -38,6 +38,34 @@ class Pair(BaseModel):
 
 
 class PDFTests(unittest.TestCase):
+    def test_support_stops_further_inference_without_labelling_unchecked_passages(self):
+        verify=Mock();verify.return_value.model_dump.return_value={'verdict':'PASS','pass_probability':.9,'latency_ms':1}
+        candidates=[{'page':i,'excerpt':'The gate is open.','retrieval_score':4-i} for i in (1,2,3)]
+        with patch('pdf_evidence.retrieve',return_value=candidates):
+            result=check_pdf_answer(b'','The gate is open.','',verify,Pair,Mock(),pages=[{'page':1,'text':'The gate is open.'}])
+        self.assertEqual(verify.call_count,1)
+        check=result['checks'][0]
+        self.assertEqual(check['checked_passages'],1)
+        self.assertEqual(check['retrieved_passages'],3)
+        self.assertTrue(check['stopped_after_support'])
+        self.assertEqual(len(check['evidence']),1)
+
+    def test_block_does_not_skip_later_supporting_passage(self):
+        blocked=Mock();blocked.model_dump.return_value={'verdict':'BLOCK','pass_probability':.1,'latency_ms':1}
+        supported=Mock();supported.model_dump.return_value={'verdict':'PASS','pass_probability':.9,'latency_ms':1}
+        verify=Mock(side_effect=[blocked,supported])
+        candidates=[{'page':i,'excerpt':'A relevant passage.','retrieval_score':3-i} for i in (1,2)]
+        with patch('pdf_evidence.retrieve',return_value=candidates):
+            result=check_pdf_answer(b'','A claim.','',verify,Pair,Mock(),pages=[{'page':1,'text':'Text.'}])
+        self.assertEqual(result['verdict'],'PASS')
+        self.assertEqual(verify.call_count,2)
+    def test_narrative_sentence_candidates_preserve_literal_source(self):
+        text = 'Composer Biography\nA named composer was born to a Russian father and a French mother. His mother died when he was fifteen years old. Further unrelated biographical details follow in this longer paragraph.'
+        chunks = chunks_for_pages([{'page':1,'text':text}])
+        focused = [c for c in chunks if c.get('passage_kind')=='sentence']
+        self.assertTrue(any('A named composer was born' in c['excerpt'] for c in focused))
+        self.assertTrue(all(c['excerpt'] in text and c['page']==1 for c in focused))
+        self.assertFalse(any(c['excerpt'].startswith('His mother') for c in focused))
     def test_definition_passage_preserves_source_and_negation(self):
         text = 'Lecture title\n\u2022 Icons: Small pictures representing objects and actions.\n\u2022 Icons are not always text labels.\n10'
         chunks = chunks_for_pages([{'page': 10, 'text': text}])

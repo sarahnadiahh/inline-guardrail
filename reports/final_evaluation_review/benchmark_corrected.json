@@ -1,0 +1,2005 @@
+{
+  "utc_time": "2026-12-10T11:49:31.820659+00:00",
+  "url": "http://127.0.0.1:8000/predict",
+  "api_health": {
+    "status": "ok",
+    "model_loaded": true,
+    "model_mode": "nli-deberta-finetuned-onnx",
+    "onnx_path": "/app/training_runs/deberta_voice_run1/optimized/deberta_fp32.onnx",
+    "intra_op_num_threads": 4,
+    "nli_label_order": [
+      "contradiction",
+      "entailment",
+      "neutral"
+    ],
+    "pass_threshold": 0.5,
+    "padding_mode": "dynamic"
+  },
+  "requests_per_level": 80,
+  "note": "One run per concurrency; warmups excluded. Server time includes tokenization and postprocessing. End-to-end time excludes waiting for the client semaphore. P99 from 80 requests is a noisy tail estimate; this is not a sustained production capacity test.",
+  "payloads": [
+    {
+      "context": "Established in the 1910s to enforce Japanese colonial rule in Korea, the Government-General of Korea replaced the Residency-General that had been set up after the 1905 Eulsa Treaty. It held absolute power granted by the Japanese emperor, could issue independent laws called Governor-General Ordinances, operated within Japanese law with full control in Korea, and commanded Japanese military forces stationed in Korea. Under Military Rule, military police (gendarmerie) were deployed in schools and streets to maintain control, and freedoms of speech, press, and assembly were removed to prevent organized resistance. Military police commanders were appointed as provincial police chiefs, giving the military direct control over civil affairs, while secret police investigated and arrested Korean resisters, especially targeting righteous armies. Symbolically, the Government-General building was constructed inside Gyeongbokgung Palace, the largest royal palace, and Japan referred to Korea as Joseon instead of the Korean Empire (Daehan Jeguk). In 1909, Changgyeonggung Palace was renamed Changgyeongwon and opened to the public as a park with a zoo to signify the collapse of the monarchy.",
+      "response": "Under Japanese military rule in the 1910s, military police commanders served as provincial police chiefs while secret police targeted righteous armies and suppressed freedoms of speech, press, and assembly."
+    },
+    {
+      "context": "Wolfgang Amadeus Mozart was born in Salzburg, an independent Austrian city ruled by a despotic archbishop, where his father Leopold served as a violinist and composer. When Wolfgang and his older sister Nannerl showed remarkable musical talent at an early age, Leopold trained them and toured them throughout Europe as child prodigies. By age three Mozart's perfect pitch was recognized, at five he was an accomplished harpsichord player, at six he was composing, and before his twenties he had written thirty-four symphonies, sixteen quartets, and five operas. At sixteen he was appointed third concertmaster of Salzburg, responsible for church music, though his interests lay in opera and instrumental works. In 1781, over his father's objections, he left the archbishopric and settled in Vienna as a freelance musician, achieving major success with the Singspiel Die Entf\u00fchrung aus dem Serail and marrying Constanze Weber in 1782. In 1787, a few months after his father's death, Mozart received a salaried appointment as imperial-court chamber music composer to Joseph II, second only to court Kapellmeister Antonio Salieri. Despite economic strain during the Austro-Turkish War of 1788\u20131790, his productivity remained high until his unexpected death from a sudden high fever at age thirty-five.",
+      "response": "Mozart left Salzburg for Vienna in 1781 with his father Leopold's full blessing and was later appointed court Kapellmeister ahead of Antonio Salieri."
+    },
+    {
+      "context": "Heuristic evaluation is an inspection method without users in which researchers or usability experts judge whether user-interface elements conform to established usability principles known as heuristics. Typically, three to five evaluators can identify about 75 percent of usability problems. Nielsen's ten heuristics include visibility of system status, match between system and the real world through conventions like skeuomorphism, user control and freedom with clearly marked exits such as undo and redo, consistency and standards across platform conventions, and error prevention that eliminates error-prone conditions before problems occur. Additional heuristics emphasize recognition rather than recall by keeping objects and options visible, flexibility and efficiency of use through accelerators like keyboard shortcuts for expert users, aesthetic and minimalist design that removes irrelevant clutter, helping users recognize, diagnose, and recover from errors using plain language rather than raw codes like 404, and providing searchable help and documentation.",
+      "response": "According to Nielsen's heuristics, systems should prevent errors before they happen, support undo and redo for user control, and express error messages in plain language instead of raw numeric codes."
+    },
+    {
+      "context": "Triggered by the March 1st Movement in 1919, the first mass nationwide protest against Japanese colonial rule, Japan recognized the limits of oppressive military rule and shifted toward Cultural Rule in the 1920s to gain Korean compliance through limited cultural autonomy. During the 1920s, Japan also introduced the Rice Production Increase Plan to address declining output and the 1918 rice riots in Japan, requiring Korean farmers to fund irrigation and land reclamation while exporting most rice to Japan. In the 1930s, following the 1931 Manchurian Incident and the creation of the puppet state Manchukuo under figurehead ruler Puyi, Japan moved toward aggressive continental expansion, the Second Sino-Japanese War in 1937, and the Pacific War in 1941. Under total war mobilization from 1937 to 1945, colonial policy shifted from cultural acceptance to cultural annihilation through assimilation: Korean language education was ended, Japanese became mandatory, Koreans were forced to adopt Japanese-style names, and students and workers recited the Imperial Subjects' Oath and bowed to Shinto shrines.",
+      "response": "After the 1919 March 1st Movement, Japan replaced military rule with cultural rule, and later during total war mobilization from 1937 to 1945 forced Koreans to adopt Japanese names and recite the Imperial Subjects' Oath."
+    }
+  ],
+  "results": [
+    {
+      "conc": 1,
+      "success": 80,
+      "errors": 0,
+      "avg_tokens": 247.5,
+      "min_tokens": 208,
+      "max_tokens": 285,
+      "rps": 4.485389421453639,
+      "srv_p50": 212.25,
+      "e2e_p50": 220.96789999704924,
+      "e2e_p95": 272.90390000052867,
+      "e2e_p99": 332.3811999980535,
+      "observations": [
+        {
+          "request_index": 0,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 211.4,
+          "e2e_ms": 218.41529999801423
+        },
+        {
+          "request_index": 1,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 464.58,
+          "e2e_ms": 472.70340000250144
+        },
+        {
+          "request_index": 2,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 215.94,
+          "e2e_ms": 221.95250000004307
+        },
+        {
+          "request_index": 3,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 236.96,
+          "e2e_ms": 244.4474000003538
+        },
+        {
+          "request_index": 4,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 223.42,
+          "e2e_ms": 228.3333000013954
+        },
+        {
+          "request_index": 5,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 239.42,
+          "e2e_ms": 247.21340000178316
+        },
+        {
+          "request_index": 6,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 163.24,
+          "e2e_ms": 168.9016000018455
+        },
+        {
+          "request_index": 7,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 203.57,
+          "e2e_ms": 210.10559999922407
+        },
+        {
+          "request_index": 8,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 234.84,
+          "e2e_ms": 240.15430000144988
+        },
+        {
+          "request_index": 9,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 253.03,
+          "e2e_ms": 258.8852000008046
+        },
+        {
+          "request_index": 10,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 197.07,
+          "e2e_ms": 204.06540000112727
+        },
+        {
+          "request_index": 11,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 199.55,
+          "e2e_ms": 204.7896000003675
+        },
+        {
+          "request_index": 12,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 210.02,
+          "e2e_ms": 216.1052000010386
+        },
+        {
+          "request_index": 13,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 265.81,
+          "e2e_ms": 271.5115999999398
+        },
+        {
+          "request_index": 14,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 159.82,
+          "e2e_ms": 165.191700001742
+        },
+        {
+          "request_index": 15,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 179.11,
+          "e2e_ms": 184.43000000115717
+        },
+        {
+          "request_index": 16,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 239.27,
+          "e2e_ms": 244.728199999372
+        },
+        {
+          "request_index": 17,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 219.66,
+          "e2e_ms": 224.70580000299378
+        },
+        {
+          "request_index": 18,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 167.89,
+          "e2e_ms": 173.005299999204
+        },
+        {
+          "request_index": 19,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 181.31,
+          "e2e_ms": 186.85950000144658
+        },
+        {
+          "request_index": 20,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 209.02,
+          "e2e_ms": 214.63349999976344
+        },
+        {
+          "request_index": 21,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 227.53,
+          "e2e_ms": 232.59089999919524
+        },
+        {
+          "request_index": 22,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 166.33,
+          "e2e_ms": 171.36000000027707
+        },
+        {
+          "request_index": 23,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 177.04,
+          "e2e_ms": 181.93369999789866
+        },
+        {
+          "request_index": 24,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 193.91,
+          "e2e_ms": 198.7087999987125
+        },
+        {
+          "request_index": 25,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 232.12,
+          "e2e_ms": 237.28149999806192
+        },
+        {
+          "request_index": 26,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 155.0,
+          "e2e_ms": 159.61500000048545
+        },
+        {
+          "request_index": 27,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 184.69,
+          "e2e_ms": 190.00149999919813
+        },
+        {
+          "request_index": 28,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 203.65,
+          "e2e_ms": 208.93140000043786
+        },
+        {
+          "request_index": 29,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 235.49,
+          "e2e_ms": 240.03000000084285
+        },
+        {
+          "request_index": 30,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 149.08,
+          "e2e_ms": 152.56889999727719
+        },
+        {
+          "request_index": 31,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 179.39,
+          "e2e_ms": 183.98940000042785
+        },
+        {
+          "request_index": 32,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 194.94,
+          "e2e_ms": 198.87609999932465
+        },
+        {
+          "request_index": 33,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 219.93,
+          "e2e_ms": 224.07419999944977
+        },
+        {
+          "request_index": 34,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 143.82,
+          "e2e_ms": 147.6591999999073
+        },
+        {
+          "request_index": 35,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 178.69,
+          "e2e_ms": 183.34470000263536
+        },
+        {
+          "request_index": 36,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 201.52,
+          "e2e_ms": 206.72819999890635
+        },
+        {
+          "request_index": 37,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 223.86,
+          "e2e_ms": 228.29640000054496
+        },
+        {
+          "request_index": 38,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 170.26,
+          "e2e_ms": 174.96599999867612
+        },
+        {
+          "request_index": 39,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 216.66,
+          "e2e_ms": 222.69649999725516
+        },
+        {
+          "request_index": 40,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 259.44,
+          "e2e_ms": 264.8601000000781
+        },
+        {
+          "request_index": 41,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 267.92,
+          "e2e_ms": 272.90390000052867
+        },
+        {
+          "request_index": 42,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 175.64,
+          "e2e_ms": 181.46540000088862
+        },
+        {
+          "request_index": 43,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 203.01,
+          "e2e_ms": 207.79029999903287
+        },
+        {
+          "request_index": 44,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 227.11,
+          "e2e_ms": 232.807700002013
+        },
+        {
+          "request_index": 45,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 253.85,
+          "e2e_ms": 259.0037999980268
+        },
+        {
+          "request_index": 46,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 176.7,
+          "e2e_ms": 186.79220000194618
+        },
+        {
+          "request_index": 47,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 197.05,
+          "e2e_ms": 203.2123999997566
+        },
+        {
+          "request_index": 48,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 227.79,
+          "e2e_ms": 233.95659999732743
+        },
+        {
+          "request_index": 49,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 265.11,
+          "e2e_ms": 270.0461999993422
+        },
+        {
+          "request_index": 50,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 175.75,
+          "e2e_ms": 181.0239999977057
+        },
+        {
+          "request_index": 51,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 208.22,
+          "e2e_ms": 220.96789999704924
+        },
+        {
+          "request_index": 52,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 232.2,
+          "e2e_ms": 237.72620000090683
+        },
+        {
+          "request_index": 53,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 264.42,
+          "e2e_ms": 270.93170000080136
+        },
+        {
+          "request_index": 54,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 189.0,
+          "e2e_ms": 194.65539999873727
+        },
+        {
+          "request_index": 55,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 220.16,
+          "e2e_ms": 226.23270000258344
+        },
+        {
+          "request_index": 56,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 258.36,
+          "e2e_ms": 264.0429999992193
+        },
+        {
+          "request_index": 57,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 326.11,
+          "e2e_ms": 332.3811999980535
+        },
+        {
+          "request_index": 58,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 207.46,
+          "e2e_ms": 213.526899999124
+        },
+        {
+          "request_index": 59,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 227.59,
+          "e2e_ms": 233.93969999960973
+        },
+        {
+          "request_index": 60,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 242.05,
+          "e2e_ms": 247.4167000000307
+        },
+        {
+          "request_index": 61,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 261.76,
+          "e2e_ms": 266.8868000000657
+        },
+        {
+          "request_index": 62,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 180.81,
+          "e2e_ms": 185.55489999926067
+        },
+        {
+          "request_index": 63,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 203.7,
+          "e2e_ms": 209.57030000136
+        },
+        {
+          "request_index": 64,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 232.21,
+          "e2e_ms": 238.03930000212858
+        },
+        {
+          "request_index": 65,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 282.51,
+          "e2e_ms": 288.0808999980218
+        },
+        {
+          "request_index": 66,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 183.87,
+          "e2e_ms": 188.35040000340086
+        },
+        {
+          "request_index": 67,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 212.25,
+          "e2e_ms": 217.52349999951548
+        },
+        {
+          "request_index": 68,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 252.55,
+          "e2e_ms": 257.98049999866635
+        },
+        {
+          "request_index": 69,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 249.29,
+          "e2e_ms": 255.90019999799551
+        },
+        {
+          "request_index": 70,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 184.68,
+          "e2e_ms": 189.28220000088913
+        },
+        {
+          "request_index": 71,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 207.76,
+          "e2e_ms": 212.4368000004324
+        },
+        {
+          "request_index": 72,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 229.87,
+          "e2e_ms": 234.50339999908465
+        },
+        {
+          "request_index": 73,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 267.05,
+          "e2e_ms": 272.78219999789144
+        },
+        {
+          "request_index": 74,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 185.72,
+          "e2e_ms": 191.05199999830802
+        },
+        {
+          "request_index": 75,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 226.89,
+          "e2e_ms": 232.04990000158432
+        },
+        {
+          "request_index": 76,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 245.47,
+          "e2e_ms": 250.68510000346578
+        },
+        {
+          "request_index": 77,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 268.88,
+          "e2e_ms": 273.82460000080755
+        },
+        {
+          "request_index": 78,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 178.1,
+          "e2e_ms": 183.22769999940647
+        },
+        {
+          "request_index": 79,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 197.4,
+          "e2e_ms": 203.39349999994738
+        }
+      ]
+    },
+    {
+      "conc": 4,
+      "success": 80,
+      "errors": 0,
+      "avg_tokens": 247.5,
+      "min_tokens": 208,
+      "max_tokens": 285,
+      "rps": 5.7636350693074485,
+      "srv_p50": 659.88,
+      "e2e_p50": 669.7500000009313,
+      "e2e_p95": 930.3056999997352,
+      "e2e_p99": 1083.4890000005544,
+      "observations": [
+        {
+          "request_index": 0,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 727.07,
+          "e2e_ms": 735.0757000021986
+        },
+        {
+          "request_index": 2,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 795.08,
+          "e2e_ms": 849.1470000008121
+        },
+        {
+          "request_index": 3,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 1026.34,
+          "e2e_ms": 1083.4890000005544
+        },
+        {
+          "request_index": 1,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 1237.15,
+          "e2e_ms": 1266.9150000001537
+        },
+        {
+          "request_index": 4,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 822.56,
+          "e2e_ms": 832.9004999977769
+        },
+        {
+          "request_index": 5,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 792.79,
+          "e2e_ms": 809.3083000021579
+        },
+        {
+          "request_index": 6,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 583.59,
+          "e2e_ms": 592.0622999983607
+        },
+        {
+          "request_index": 7,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 584.02,
+          "e2e_ms": 594.1101999997045
+        },
+        {
+          "request_index": 8,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 615.46,
+          "e2e_ms": 623.7564999973984
+        },
+        {
+          "request_index": 10,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 508.68,
+          "e2e_ms": 517.0939999989059
+        },
+        {
+          "request_index": 11,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 472.86,
+          "e2e_ms": 481.3571000013326
+        },
+        {
+          "request_index": 9,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 771.04,
+          "e2e_ms": 778.5313999993377
+        },
+        {
+          "request_index": 13,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 612.28,
+          "e2e_ms": 619.235000001936
+        },
+        {
+          "request_index": 14,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 484.22,
+          "e2e_ms": 493.45869999888237
+        },
+        {
+          "request_index": 12,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 716.92,
+          "e2e_ms": 724.1814000008162
+        },
+        {
+          "request_index": 15,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 607.68,
+          "e2e_ms": 615.3918999989401
+        },
+        {
+          "request_index": 16,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 595.65,
+          "e2e_ms": 603.5642999995616
+        },
+        {
+          "request_index": 17,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 644.23,
+          "e2e_ms": 652.6941000010993
+        },
+        {
+          "request_index": 18,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 652.56,
+          "e2e_ms": 660.859800002072
+        },
+        {
+          "request_index": 19,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 634.17,
+          "e2e_ms": 642.9013999986637
+        },
+        {
+          "request_index": 20,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 658.25,
+          "e2e_ms": 666.0143000008247
+        },
+        {
+          "request_index": 22,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 630.55,
+          "e2e_ms": 638.8133999971615
+        },
+        {
+          "request_index": 21,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 734.89,
+          "e2e_ms": 742.1967000009317
+        },
+        {
+          "request_index": 23,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 690.31,
+          "e2e_ms": 699.4412999993074
+        },
+        {
+          "request_index": 24,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 540.65,
+          "e2e_ms": 549.002499999915
+        },
+        {
+          "request_index": 26,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 429.79,
+          "e2e_ms": 437.0909000026586
+        },
+        {
+          "request_index": 27,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 596.33,
+          "e2e_ms": 606.8668999978399
+        },
+        {
+          "request_index": 25,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 849.32,
+          "e2e_ms": 858.4410999974352
+        },
+        {
+          "request_index": 28,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 604.0,
+          "e2e_ms": 611.9744999996328
+        },
+        {
+          "request_index": 30,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 493.69,
+          "e2e_ms": 501.0105000001204
+        },
+        {
+          "request_index": 29,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 845.21,
+          "e2e_ms": 854.2923999993945
+        },
+        {
+          "request_index": 31,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 642.97,
+          "e2e_ms": 651.3663000005181
+        },
+        {
+          "request_index": 32,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 626.11,
+          "e2e_ms": 634.5423000020673
+        },
+        {
+          "request_index": 34,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 554.5,
+          "e2e_ms": 562.0591000006243
+        },
+        {
+          "request_index": 33,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 694.63,
+          "e2e_ms": 702.3614999998244
+        },
+        {
+          "request_index": 35,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 678.52,
+          "e2e_ms": 686.6153000009945
+        },
+        {
+          "request_index": 36,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 587.87,
+          "e2e_ms": 595.9102999986499
+        },
+        {
+          "request_index": 38,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 460.72,
+          "e2e_ms": 468.49719999954687
+        },
+        {
+          "request_index": 37,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 774.37,
+          "e2e_ms": 782.6287000025332
+        },
+        {
+          "request_index": 39,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 678.17,
+          "e2e_ms": 685.8819000008225
+        },
+        {
+          "request_index": 40,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 638.56,
+          "e2e_ms": 647.2158999968087
+        },
+        {
+          "request_index": 41,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 785.86,
+          "e2e_ms": 794.464099999459
+        },
+        {
+          "request_index": 42,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 679.34,
+          "e2e_ms": 687.6908000012918
+        },
+        {
+          "request_index": 44,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 704.94,
+          "e2e_ms": 715.565799997421
+        },
+        {
+          "request_index": 43,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 729.47,
+          "e2e_ms": 741.7846999996982
+        },
+        {
+          "request_index": 46,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 545.89,
+          "e2e_ms": 556.1679000020376
+        },
+        {
+          "request_index": 45,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 721.0,
+          "e2e_ms": 729.8695000026783
+        },
+        {
+          "request_index": 47,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 844.49,
+          "e2e_ms": 854.4980000006035
+        },
+        {
+          "request_index": 48,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 960.22,
+          "e2e_ms": 970.273000002635
+        },
+        {
+          "request_index": 50,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 718.73,
+          "e2e_ms": 727.7919000007387
+        },
+        {
+          "request_index": 49,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 965.84,
+          "e2e_ms": 976.048600001377
+        },
+        {
+          "request_index": 51,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 648.4,
+          "e2e_ms": 657.6292000027024
+        },
+        {
+          "request_index": 52,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 776.05,
+          "e2e_ms": 785.3540000032808
+        },
+        {
+          "request_index": 53,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 739.35,
+          "e2e_ms": 747.5389999999607
+        },
+        {
+          "request_index": 54,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 659.88,
+          "e2e_ms": 669.7500000009313
+        },
+        {
+          "request_index": 55,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 742.04,
+          "e2e_ms": 752.0225000007486
+        },
+        {
+          "request_index": 58,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 669.64,
+          "e2e_ms": 680.4064999996626
+        },
+        {
+          "request_index": 56,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 899.3,
+          "e2e_ms": 908.6035000000265
+        },
+        {
+          "request_index": 57,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 859.84,
+          "e2e_ms": 868.1198000012955
+        },
+        {
+          "request_index": 59,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 679.61,
+          "e2e_ms": 688.4414999985893
+        },
+        {
+          "request_index": 62,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 554.75,
+          "e2e_ms": 563.1887000017741
+        },
+        {
+          "request_index": 60,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 756.81,
+          "e2e_ms": 766.8331999993825
+        },
+        {
+          "request_index": 63,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 597.3,
+          "e2e_ms": 605.9562999980699
+        },
+        {
+          "request_index": 61,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 917.87,
+          "e2e_ms": 930.3056999997352
+        },
+        {
+          "request_index": 64,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 603.97,
+          "e2e_ms": 615.6511999979557
+        },
+        {
+          "request_index": 66,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 551.95,
+          "e2e_ms": 561.9856000012078
+        },
+        {
+          "request_index": 65,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 809.55,
+          "e2e_ms": 818.1121000015992
+        },
+        {
+          "request_index": 67,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 634.77,
+          "e2e_ms": 645.0470999989193
+        },
+        {
+          "request_index": 68,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 590.42,
+          "e2e_ms": 597.8844999990542
+        },
+        {
+          "request_index": 70,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 515.93,
+          "e2e_ms": 528.1117999984417
+        },
+        {
+          "request_index": 69,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 678.46,
+          "e2e_ms": 688.2241999992402
+        },
+        {
+          "request_index": 71,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 630.2,
+          "e2e_ms": 639.1565000012633
+        },
+        {
+          "request_index": 72,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 546.15,
+          "e2e_ms": 553.3164000007673
+        },
+        {
+          "request_index": 74,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 478.9,
+          "e2e_ms": 489.45350000212784
+        },
+        {
+          "request_index": 73,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 661.83,
+          "e2e_ms": 672.0109000016237
+        },
+        {
+          "request_index": 75,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 565.8,
+          "e2e_ms": 574.312299999292
+        },
+        {
+          "request_index": 76,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 709.73,
+          "e2e_ms": 717.62630000012
+        },
+        {
+          "request_index": 78,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 525.17,
+          "e2e_ms": 536.1826999978803
+        },
+        {
+          "request_index": 77,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 704.58,
+          "e2e_ms": 713.8169999998354
+        },
+        {
+          "request_index": 79,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 577.2,
+          "e2e_ms": 584.8625000035099
+        }
+      ]
+    },
+    {
+      "conc": 8,
+      "success": 80,
+      "errors": 0,
+      "avg_tokens": 247.5,
+      "min_tokens": 208,
+      "max_tokens": 285,
+      "rps": 7.095798944654108,
+      "srv_p50": 1104.33,
+      "e2e_p50": 1128.6665000006906,
+      "e2e_p95": 1424.7744000022067,
+      "e2e_p99": 1524.2762000016228,
+      "observations": [
+        {
+          "request_index": 2,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 865.53,
+          "e2e_ms": 943.0011000004015
+        },
+        {
+          "request_index": 1,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 1075.3,
+          "e2e_ms": 1106.6379000003508
+        },
+        {
+          "request_index": 6,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 996.56,
+          "e2e_ms": 1146.4898000012909
+        },
+        {
+          "request_index": 0,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 1206.78,
+          "e2e_ms": 1217.360999999073
+        },
+        {
+          "request_index": 3,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 1198.18,
+          "e2e_ms": 1252.1678000011889
+        },
+        {
+          "request_index": 7,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 1150.9,
+          "e2e_ms": 1315.5807000002824
+        },
+        {
+          "request_index": 5,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 1261.18,
+          "e2e_ms": 1345.9540000003472
+        },
+        {
+          "request_index": 4,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 1310.7,
+          "e2e_ms": 1424.7744000022067
+        },
+        {
+          "request_index": 8,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 1200.31,
+          "e2e_ms": 1214.423600002192
+        },
+        {
+          "request_index": 10,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 1008.71,
+          "e2e_ms": 1025.0038000012864
+        },
+        {
+          "request_index": 11,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 1301.47,
+          "e2e_ms": 1319.9862000001303
+        },
+        {
+          "request_index": 14,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 1186.22,
+          "e2e_ms": 1198.8252000010107
+        },
+        {
+          "request_index": 13,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 1331.67,
+          "e2e_ms": 1343.9920999990136
+        },
+        {
+          "request_index": 12,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 1400.15,
+          "e2e_ms": 1412.0586000026378
+        },
+        {
+          "request_index": 15,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 1244.15,
+          "e2e_ms": 1253.1698999991931
+        },
+        {
+          "request_index": 9,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 1563.77,
+          "e2e_ms": 1574.9035999979242
+        },
+        {
+          "request_index": 16,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 1118.89,
+          "e2e_ms": 1128.6665000006906
+        },
+        {
+          "request_index": 17,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 1134.65,
+          "e2e_ms": 1144.6166999994603
+        },
+        {
+          "request_index": 18,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 789.35,
+          "e2e_ms": 804.2765999998664
+        },
+        {
+          "request_index": 19,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 978.24,
+          "e2e_ms": 996.1617000008118
+        },
+        {
+          "request_index": 22,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 865.39,
+          "e2e_ms": 878.4635000010894
+        },
+        {
+          "request_index": 23,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 940.74,
+          "e2e_ms": 950.9965000033844
+        },
+        {
+          "request_index": 21,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 1125.71,
+          "e2e_ms": 1136.0720000011497
+        },
+        {
+          "request_index": 20,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 1151.59,
+          "e2e_ms": 1162.3760000002221
+        },
+        {
+          "request_index": 26,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 826.69,
+          "e2e_ms": 841.066499997396
+        },
+        {
+          "request_index": 24,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 997.6,
+          "e2e_ms": 1007.3831000008795
+        },
+        {
+          "request_index": 25,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 1104.33,
+          "e2e_ms": 1117.0330999993894
+        },
+        {
+          "request_index": 27,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 1002.08,
+          "e2e_ms": 1016.1286000002292
+        },
+        {
+          "request_index": 30,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 830.15,
+          "e2e_ms": 845.2837000004365
+        },
+        {
+          "request_index": 28,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 1096.16,
+          "e2e_ms": 1115.1256999983161
+        },
+        {
+          "request_index": 29,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 1128.56,
+          "e2e_ms": 1153.4033000025374
+        },
+        {
+          "request_index": 31,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 1031.1,
+          "e2e_ms": 1043.4167999992496
+        },
+        {
+          "request_index": 34,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 807.24,
+          "e2e_ms": 828.6298000020906
+        },
+        {
+          "request_index": 32,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 1129.24,
+          "e2e_ms": 1140.9961999997904
+        },
+        {
+          "request_index": 33,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 1184.86,
+          "e2e_ms": 1197.792599999957
+        },
+        {
+          "request_index": 35,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 1050.29,
+          "e2e_ms": 1062.8637999980128
+        },
+        {
+          "request_index": 38,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 831.56,
+          "e2e_ms": 851.5498000015214
+        },
+        {
+          "request_index": 36,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 1134.54,
+          "e2e_ms": 1147.449999996752
+        },
+        {
+          "request_index": 39,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 991.86,
+          "e2e_ms": 1003.1665999995312
+        },
+        {
+          "request_index": 37,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 1371.31,
+          "e2e_ms": 1385.2737999986857
+        },
+        {
+          "request_index": 40,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 1016.49,
+          "e2e_ms": 1028.0034000024898
+        },
+        {
+          "request_index": 42,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 882.78,
+          "e2e_ms": 893.9153999999689
+        },
+        {
+          "request_index": 41,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 1306.4,
+          "e2e_ms": 1317.8565999987768
+        },
+        {
+          "request_index": 46,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 815.01,
+          "e2e_ms": 828.2088000014483
+        },
+        {
+          "request_index": 44,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 1052.01,
+          "e2e_ms": 1066.1349999973027
+        },
+        {
+          "request_index": 43,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 1103.23,
+          "e2e_ms": 1195.1953999996476
+        },
+        {
+          "request_index": 47,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 1050.55,
+          "e2e_ms": 1070.2482999986387
+        },
+        {
+          "request_index": 45,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 1424.21,
+          "e2e_ms": 1438.2546999986516
+        },
+        {
+          "request_index": 48,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 1114.03,
+          "e2e_ms": 1123.4665999982099
+        },
+        {
+          "request_index": 50,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 864.51,
+          "e2e_ms": 878.8595000005444
+        },
+        {
+          "request_index": 49,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 1192.12,
+          "e2e_ms": 1202.5362999993376
+        },
+        {
+          "request_index": 51,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 958.23,
+          "e2e_ms": 970.5039000000397
+        },
+        {
+          "request_index": 52,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 1261.63,
+          "e2e_ms": 1271.99119999932
+        },
+        {
+          "request_index": 54,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 987.18,
+          "e2e_ms": 1019.3774999970628
+        },
+        {
+          "request_index": 53,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 1399.86,
+          "e2e_ms": 1433.835399999225
+        },
+        {
+          "request_index": 55,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 1102.34,
+          "e2e_ms": 1115.5777999993006
+        },
+        {
+          "request_index": 58,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 793.48,
+          "e2e_ms": 804.2415999989316
+        },
+        {
+          "request_index": 56,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 1181.4,
+          "e2e_ms": 1194.3768999990425
+        },
+        {
+          "request_index": 59,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 1011.06,
+          "e2e_ms": 1025.4681999977038
+        },
+        {
+          "request_index": 57,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 1400.21,
+          "e2e_ms": 1416.4046000005328
+        },
+        {
+          "request_index": 60,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 1052.89,
+          "e2e_ms": 1063.8125000004948
+        },
+        {
+          "request_index": 62,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 1130.18,
+          "e2e_ms": 1139.8683000006713
+        },
+        {
+          "request_index": 63,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 1207.41,
+          "e2e_ms": 1222.8394000012486
+        },
+        {
+          "request_index": 64,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 1174.47,
+          "e2e_ms": 1192.5031999999192
+        },
+        {
+          "request_index": 66,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 932.05,
+          "e2e_ms": 946.8221000024641
+        },
+        {
+          "request_index": 61,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 1512.97,
+          "e2e_ms": 1524.2762000016228
+        },
+        {
+          "request_index": 65,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 1312.72,
+          "e2e_ms": 1326.3017999997828
+        },
+        {
+          "request_index": 67,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 1209.28,
+          "e2e_ms": 1219.3009000002348
+        },
+        {
+          "request_index": 68,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 1193.36,
+          "e2e_ms": 1205.9504999997444
+        },
+        {
+          "request_index": 71,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 888.75,
+          "e2e_ms": 902.2403999988455
+        },
+        {
+          "request_index": 70,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 987.83,
+          "e2e_ms": 1001.5541000029771
+        },
+        {
+          "request_index": 74,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 763.83,
+          "e2e_ms": 773.8802999992913
+        },
+        {
+          "request_index": 72,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 1122.13,
+          "e2e_ms": 1133.8631999969948
+        },
+        {
+          "request_index": 69,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 1379.67,
+          "e2e_ms": 1393.4241000024485
+        },
+        {
+          "request_index": 73,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 1242.33,
+          "e2e_ms": 1254.343600001448
+        },
+        {
+          "request_index": 75,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 847.03,
+          "e2e_ms": 857.1929000027012
+        },
+        {
+          "request_index": 76,
+          "payload_index": 0,
+          "status": 200,
+          "token_count": 260,
+          "server_ms": 867.1,
+          "e2e_ms": 876.0184000020672
+        },
+        {
+          "request_index": 78,
+          "payload_index": 2,
+          "status": 200,
+          "token_count": 208,
+          "server_ms": 621.1,
+          "e2e_ms": 628.983500002505
+        },
+        {
+          "request_index": 77,
+          "payload_index": 1,
+          "status": 200,
+          "token_count": 285,
+          "server_ms": 751.1,
+          "e2e_ms": 759.5609999989392
+        },
+        {
+          "request_index": 79,
+          "payload_index": 3,
+          "status": 200,
+          "token_count": 237,
+          "server_ms": 554.08,
+          "e2e_ms": 563.3636999991722
+        }
+      ]
+    }
+  ]
+}

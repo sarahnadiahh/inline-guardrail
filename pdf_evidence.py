@@ -53,6 +53,17 @@ def chunks_for_pages(pages):
             chunks.append({'page': page['page'], 'excerpt': page['text'][words[start].start():words[stop - 1].end()]})
             if stop == len(words):
                 break
+        # Keep literal sentence spans as additional candidates. Long narrative
+        # chunks can obscure a short fact; retain wider chunks for context too.
+        starts = [0] + [m.end() for m in re.finditer(r'(?<=[.!?])\s+(?=[A-Z])', page['text'])]
+        ends = starts[1:] + [len(page['text'])]
+        for start, end in zip(starts, ends):
+            excerpt = page['text'][start:end].strip()
+            plain = normalize_slide_text(excerpt)
+            if (8 <= len(plain.split()) <= 90
+                    and not re.match(r'^(?:he|she|it|they|this|these|those|his|her|their|its)\b', plain, re.I)
+                    and not any(c['page'] == page['page'] and c['excerpt'] == excerpt for c in chunks)):
+                chunks.append({'page': page['page'], 'excerpt': excerpt, 'passage_kind': 'sentence'})
         # A self-contained definition can be obscured by unrelated slide headings.
         # Preserve its literal source span; never invent a subject for pronoun bullets.
         bullets = list(re.finditer(r'(?m)^[ \t]*[\uE000-\uF8FF\u2022\u25a0\u25a1\u25cf][ \t]*', page['text']))
@@ -231,7 +242,8 @@ def check_pdf_answer(data, answer, question, verify, request_class, validate_pai
         statement = claim['statement']
         validate_pair('Evidence.', claim['model_statement'])
         evidence = []
-        for candidate in retrieve(chunks, statement, question):
+        candidates = retrieve(chunks, statement, question)
+        for candidate in candidates:
             if claim.get('category_terms') and not set(claim['category_terms']).issubset(tokens(candidate['excerpt'])):
                 continue
             excerpt = candidate['excerpt']
@@ -250,10 +262,17 @@ def check_pdf_answer(data, answer, question, verify, request_class, validate_pai
             result = verify(request_class(context=model_context, response=model_statement)).model_dump()
             evidence.append({**candidate, 'excerpt': excerpt, 'model_context': model_context,
                              'text_normalized': model_context != excerpt, **result})
+            # The decision is existential: later candidates cannot undo a PASS.
+            # Retrieval already puts direct topic matches first. Keep untested
+            # passages out of the evidence list rather than label them unsupported.
+            if result['verdict'] == 'PASS':
+                break
         evidence.sort(key=lambda e: (e['verdict'] == 'PASS', e.get('direct_topic_match', False),
                                      e.get('retrieval_score', 0), e['pass_probability']), reverse=True)
         checks.append({**claim, 'statement': statement,
                        'verdict': 'PASS' if any(e['verdict'] == 'PASS' for e in evidence) else 'BLOCK',
+                       'retrieved_passages': len(candidates), 'checked_passages': len(evidence),
+                       'stopped_after_support': bool(any(e['verdict']=='PASS' for e in evidence) and len(evidence)<len(candidates)),
                        'evidence': evidence})
     return {'verdict': 'PASS' if all(c['verdict'] == 'PASS' for c in checks) else 'BLOCK',
             'checks': checks, 'page_count': len(pages), 'unreadable_pages': [p['page'] for p in pages if not p['text']],

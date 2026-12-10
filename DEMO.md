@@ -45,6 +45,7 @@ mode. Existing `/v1/guardrail` and `/v1/demo` contracts remain available.
 ## Results and limitations
 
 A claim passes if at least one retrieved passage has entailment score >= 0.5.
+Checking stops for a claim once a passage passes; untested passages are not labelled or shown as checked evidence. BLOCK claims still require checking every retrieved candidate.
 The answer passes only when every checked claim passes. An abstention contains
 no factual claims to classify. BLOCK indicates missing or conflicting support,
 not necessarily falsehood. Blocked drafts remain visible for demo inspection.

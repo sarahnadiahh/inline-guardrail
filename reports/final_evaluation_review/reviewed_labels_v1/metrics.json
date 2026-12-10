@@ -1,0 +1,118 @@
+{
+  "review_sha256": "6f1c82ab21e8118bb98d45b0fa180cb057284950512e5f1d858318e4fd034df8",
+  "saved_predictions_sha256": "40f04a7f4ae9728193614825a438832d627a18d669a1d0dcd3b1e07fc2b55606",
+  "method": "Recalculated from saved binary predictions; no model inference, training, threshold change or label substitution. Human review flags document user confirmation, not independent adjudication.",
+  "limitation": "Evidence-sufficiency review occurred after predictions were available. The 39-case subset is a post-hoc sensitivity analysis, not a new independent test or proof of improved model accuracy. Retain the original 40-case result alongside it. Evaluated PyTorch checkpoint identity remains dependent on the original run log.",
+  "all_40_under_recorded_labels": {
+    "pretrained": {
+      "accuracy": 0.875,
+      "macro_f1": 0.873015873015873,
+      "per_class": {
+        "PASS": {
+          "precision": 1.0,
+          "recall": 0.75,
+          "f1": 0.8571428571428571,
+          "support": 20
+        },
+        "BLOCK": {
+          "precision": 0.8,
+          "recall": 1.0,
+          "f1": 0.888888888888889,
+          "support": 20
+        }
+      },
+      "correct": 35,
+      "total": 40,
+      "false_pass": 0,
+      "false_block": 5
+    },
+    "finetuned": {
+      "accuracy": 0.875,
+      "macro_f1": 0.873015873015873,
+      "per_class": {
+        "PASS": {
+          "precision": 1.0,
+          "recall": 0.75,
+          "f1": 0.8571428571428571,
+          "support": 20
+        },
+        "BLOCK": {
+          "precision": 0.8,
+          "recall": 1.0,
+          "f1": 0.888888888888889,
+          "support": 20
+        }
+      },
+      "correct": 35,
+      "total": 40,
+      "false_pass": 0,
+      "false_block": 5
+    }
+  },
+  "confirmed_evidence_subset": {
+    "pretrained": {
+      "accuracy": 0.8974358974358975,
+      "macro_f1": 0.8957219251336899,
+      "per_class": {
+        "PASS": {
+          "precision": 1.0,
+          "recall": 0.7894736842105263,
+          "f1": 0.8823529411764706,
+          "support": 19
+        },
+        "BLOCK": {
+          "precision": 0.8333333333333334,
+          "recall": 1.0,
+          "f1": 0.9090909090909091,
+          "support": 20
+        }
+      },
+      "correct": 35,
+      "total": 39,
+      "false_pass": 0,
+      "false_block": 4
+    },
+    "finetuned": {
+      "accuracy": 0.8974358974358975,
+      "macro_f1": 0.8957219251336899,
+      "per_class": {
+        "PASS": {
+          "precision": 1.0,
+          "recall": 0.7894736842105263,
+          "f1": 0.8823529411764706,
+          "support": 19
+        },
+        "BLOCK": {
+          "precision": 0.8333333333333334,
+          "recall": 1.0,
+          "f1": 0.9090909090909091,
+          "support": 20
+        }
+      },
+      "correct": 35,
+      "total": 39,
+      "false_pass": 0,
+      "false_block": 4
+    }
+  },
+  "uncertain_cases": [
+    {
+      "id": "moz_para_04",
+      "slice": "supported_paraphrase",
+      "evidence": "He composed at a stupendous rate, turning out thirty-four symphonies, sixteen quartets, five operas, and other related works before his twenties.",
+      "claim": "Before reaching age twenty, Mozart had already composed 34 symphonies, 16 string quartets, and 5 operas.",
+      "original_label": "PASS",
+      "reviewed_label": "PASS",
+      "evidence_sufficient": "FALSE",
+      "source_pdf_page": "2",
+      "human_reviewed": "TRUE",
+      "notes": "Check quartets vs string quartets "
+    }
+  ],
+  "remaining_confirmed_misses": [
+    "moz_para_01",
+    "hci_para_03",
+    "col_neg_pass_03",
+    "hci_neg_pass_01"
+  ]
+}

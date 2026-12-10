@@ -30,6 +30,7 @@ training_data/deberta_voice_mix/
 /evaluation/domain_training_plan/*
 !/evaluation/domain_training_plan/PLAN.md
 /Microsoft/
+/.local-share/
 *.pdf
 *.docx
 *.safetensors

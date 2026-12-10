@@ -1,0 +1,646 @@
+{
+  "width_mm": 841,
+  "height_mm": 1189,
+  "text_boxes": [
+    {
+      "text": "TEAM IPADKIDZ  /  CAPSTONE RESEARCH",
+      "x_mm": 32,
+      "y_mm": 24,
+      "width_mm": 777,
+      "height_mm": 10.498666666666665,
+      "font_pt": 24
+    },
+    {
+      "text": "INLINE GUARDRAIL",
+      "x_mm": 29,
+      "y_mm": 53,
+      "width_mm": 780,
+      "height_mm": 45.49422222222222,
+      "font_pt": 104
+    },
+    {
+      "text": "Source-Grounded Verification\nof LLM Answers",
+      "x_mm": 32,
+      "y_mm": 105,
+      "width_mm": 777,
+      "height_mm": 49.868666666666655,
+      "font_pt": 57
+    },
+    {
+      "text": "[Author names]  |  [Department / University]  |  Advisor: [Name]",
+      "x_mm": 32,
+      "y_mm": 178,
+      "width_mm": 777,
+      "height_mm": 10.93611111111111,
+      "font_pt": 25
+    },
+    {
+      "text": "91.7%",
+      "x_mm": 46.0,
+      "y_mm": 232,
+      "width_mm": 220,
+      "height_mm": 25.809222222222218,
+      "font_pt": 59
+    },
+    {
+      "text": "PDF workflow accuracy",
+      "x_mm": 46.0,
+      "y_mm": 265,
+      "width_mm": 220,
+      "height_mm": 10.93611111111111,
+      "font_pt": 25
+    },
+    {
+      "text": "33 / 36 reviewed cases",
+      "x_mm": 46.0,
+      "y_mm": 286,
+      "width_mm": 220,
+      "height_mm": 9.186333333333332,
+      "font_pt": 21
+    },
+    {
+      "text": "87.5%",
+      "x_mm": 311.7,
+      "y_mm": 232,
+      "width_mm": 220,
+      "height_mm": 25.809222222222218,
+      "font_pt": 59
+    },
+    {
+      "text": "Model comparison accuracy",
+      "x_mm": 311.7,
+      "y_mm": 265,
+      "width_mm": 220,
+      "height_mm": 10.93611111111111,
+      "font_pt": 25
+    },
+    {
+      "text": "35 / 40 for both models*",
+      "x_mm": 311.7,
+      "y_mm": 286,
+      "width_mm": 220,
+      "height_mm": 9.186333333333332,
+      "font_pt": 21
+    },
+    {
+      "text": "240 / 240",
+      "x_mm": 577.4,
+      "y_mm": 232,
+      "width_mm": 220,
+      "height_mm": 25.809222222222218,
+      "font_pt": 59
+    },
+    {
+      "text": "Successful HTTP requests",
+      "x_mm": 577.4,
+      "y_mm": 265,
+      "width_mm": 220,
+      "height_mm": 10.93611111111111,
+      "font_pt": 25
+    },
+    {
+      "text": "One local Docker benchmark",
+      "x_mm": 577.4,
+      "y_mm": 286,
+      "width_mm": 220,
+      "height_mm": 9.186333333333332,
+      "font_pt": 21
+    },
+    {
+      "text": "01 / SYSTEM WORKFLOW",
+      "x_mm": 47,
+      "y_mm": 341,
+      "width_mm": 747,
+      "height_mm": 7.874,
+      "font_pt": 18
+    },
+    {
+      "text": "From source material to a claim-level decision",
+      "x_mm": 47,
+      "y_mm": 355,
+      "width_mm": 747,
+      "height_mm": 13.998222222222221,
+      "font_pt": 32
+    },
+    {
+      "text": "SOURCE",
+      "x_mm": 52.0,
+      "y_mm": 397,
+      "width_mm": 102,
+      "height_mm": 7.874,
+      "font_pt": 18
+    },
+    {
+      "text": "PDF or reference\n+ user question",
+      "x_mm": 52.0,
+      "y_mm": 411,
+      "width_mm": 102,
+      "height_mm": 18.372666666666664,
+      "font_pt": 21
+    },
+    {
+      "text": "→",
+      "x_mm": 160.0,
+      "y_mm": 408,
+      "width_mm": 13,
+      "height_mm": 12.248444444444443,
+      "font_pt": 28
+    },
+    {
+      "text": "GENERATE",
+      "x_mm": 176.5,
+      "y_mm": 397,
+      "width_mm": 102,
+      "height_mm": 7.874,
+      "font_pt": 18
+    },
+    {
+      "text": "Gemini drafts\nfactual claims",
+      "x_mm": 176.5,
+      "y_mm": 411,
+      "width_mm": 102,
+      "height_mm": 18.372666666666664,
+      "font_pt": 21
+    },
+    {
+      "text": "→",
+      "x_mm": 284.5,
+      "y_mm": 408,
+      "width_mm": 13,
+      "height_mm": 12.248444444444443,
+      "font_pt": 28
+    },
+    {
+      "text": "DECOMPOSE",
+      "x_mm": 301.0,
+      "y_mm": 397,
+      "width_mm": 102,
+      "height_mm": 7.874,
+      "font_pt": 18
+    },
+    {
+      "text": "Separate\nclaims",
+      "x_mm": 301.0,
+      "y_mm": 411,
+      "width_mm": 102,
+      "height_mm": 18.372666666666664,
+      "font_pt": 21
+    },
+    {
+      "text": "→",
+      "x_mm": 409.0,
+      "y_mm": 408,
+      "width_mm": 13,
+      "height_mm": 12.248444444444443,
+      "font_pt": 28
+    },
+    {
+      "text": "RETRIEVE",
+      "x_mm": 425.5,
+      "y_mm": 397,
+      "width_mm": 102,
+      "height_mm": 7.874,
+      "font_pt": 18
+    },
+    {
+      "text": "Rank source\npassages",
+      "x_mm": 425.5,
+      "y_mm": 411,
+      "width_mm": 102,
+      "height_mm": 18.372666666666664,
+      "font_pt": 21
+    },
+    {
+      "text": "→",
+      "x_mm": 533.5,
+      "y_mm": 408,
+      "width_mm": 13,
+      "height_mm": 12.248444444444443,
+      "font_pt": 28
+    },
+    {
+      "text": "VERIFY",
+      "x_mm": 550.0,
+      "y_mm": 397,
+      "width_mm": 102,
+      "height_mm": 7.874,
+      "font_pt": 18
+    },
+    {
+      "text": "DeBERTa\nNLI scoring",
+      "x_mm": 550.0,
+      "y_mm": 411,
+      "width_mm": 102,
+      "height_mm": 18.372666666666664,
+      "font_pt": 21
+    },
+    {
+      "text": "→",
+      "x_mm": 658.0,
+      "y_mm": 408,
+      "width_mm": 13,
+      "height_mm": 12.248444444444443,
+      "font_pt": 28
+    },
+    {
+      "text": "REPORT",
+      "x_mm": 674.5,
+      "y_mm": 397,
+      "width_mm": 102,
+      "height_mm": 7.874,
+      "font_pt": 18
+    },
+    {
+      "text": "PASS / BLOCK\n+ page evidence",
+      "x_mm": 674.5,
+      "y_mm": 411,
+      "width_mm": 102,
+      "height_mm": 18.372666666666664,
+      "font_pt": 21
+    },
+    {
+      "text": "Local mode accepts a user-written answer and bypasses Gemini. PDF checks preserve physical page numbers.",
+      "x_mm": 47,
+      "y_mm": 460,
+      "width_mm": 745,
+      "height_mm": 9.623777777777777,
+      "font_pt": 22
+    },
+    {
+      "text": "02 / MOTIVATION",
+      "x_mm": 47,
+      "y_mm": 517,
+      "width_mm": 348.5,
+      "height_mm": 7.874,
+      "font_pt": 18
+    },
+    {
+      "text": "Can the source support the answer?",
+      "x_mm": 47,
+      "y_mm": 531,
+      "width_mm": 348.5,
+      "height_mm": 13.998222222222221,
+      "font_pt": 32
+    },
+    {
+      "text": "•",
+      "x_mm": 47,
+      "y_mm": 560,
+      "width_mm": 5,
+      "height_mm": 11.373555555555555,
+      "font_pt": 26
+    },
+    {
+      "text": "LLM answers can introduce unsupported facts or alter relationships in a source.",
+      "x_mm": 57,
+      "y_mm": 560,
+      "width_mm": 338.5,
+      "height_mm": 11.373555555555555,
+      "font_pt": 26
+    },
+    {
+      "text": "•",
+      "x_mm": 47,
+      "y_mm": 576.3735555555555,
+      "width_mm": 5,
+      "height_mm": 11.373555555555555,
+      "font_pt": 26
+    },
+    {
+      "text": "We test support from supplied evidence, rather than universal factual truth.",
+      "x_mm": 57,
+      "y_mm": 576.3735555555555,
+      "width_mm": 338.5,
+      "height_mm": 11.373555555555555,
+      "font_pt": 26
+    },
+    {
+      "text": "Research focus: evaluate retrieval and semantic interpretation separately.",
+      "x_mm": 47,
+      "y_mm": 592.747111111111,
+      "width_mm": 348.5,
+      "height_mm": 10.93611111111111,
+      "font_pt": 25
+    },
+    {
+      "text": "03 / METHOD",
+      "x_mm": 47,
+      "y_mm": 685,
+      "width_mm": 348.5,
+      "height_mm": 7.874,
+      "font_pt": 18
+    },
+    {
+      "text": "A three-class NLI verifier",
+      "x_mm": 47,
+      "y_mm": 699,
+      "width_mm": 348.5,
+      "height_mm": 13.998222222222221,
+      "font_pt": 32
+    },
+    {
+      "text": "Evidence + claim → joint DeBERTa-v3-small encoder → three class scores [1]",
+      "x_mm": 47,
+      "y_mm": 728,
+      "width_mm": 348.5,
+      "height_mm": 11.373555555555555,
+      "font_pt": 26
+    },
+    {
+      "text": "Contradiction",
+      "x_mm": 50,
+      "y_mm": 774,
+      "width_mm": 105,
+      "height_mm": 9.623777777777777,
+      "font_pt": 22
+    },
+    {
+      "text": "Entailment",
+      "x_mm": 167,
+      "y_mm": 774,
+      "width_mm": 105,
+      "height_mm": 9.623777777777777,
+      "font_pt": 22
+    },
+    {
+      "text": "Neutral",
+      "x_mm": 284,
+      "y_mm": 774,
+      "width_mm": 105,
+      "height_mm": 9.623777777777777,
+      "font_pt": 22
+    },
+    {
+      "text": "PASS if P(entailment) ≥ 0.50\nBLOCK otherwise: contradiction + neutral.",
+      "x_mm": 47,
+      "y_mm": 806,
+      "width_mm": 348.5,
+      "height_mm": 24.496888888888886,
+      "font_pt": 28
+    },
+    {
+      "text": "Fine-tuning: WANLI [2], reviewed PAWS pairs, synthetic role/voice pairs; lecture-domain experiments. Maximum input: 512 tokens.",
+      "x_mm": 47,
+      "y_mm": 845,
+      "width_mm": 348.5,
+      "height_mm": 20.122444444444444,
+      "font_pt": 23
+    },
+    {
+      "text": "04 / FAILURE ANALYSIS",
+      "x_mm": 47,
+      "y_mm": 921,
+      "width_mm": 348.5,
+      "height_mm": 7.874,
+      "font_pt": 18
+    },
+    {
+      "text": "Correct page ≠ correct interpretation",
+      "x_mm": 47,
+      "y_mm": 935,
+      "width_mm": 348.5,
+      "height_mm": 13.998222222222221,
+      "font_pt": 32
+    },
+    {
+      "text": "SOURCE: the March 1st Movement triggered the shift to cultural rule.",
+      "x_mm": 47,
+      "y_mm": 963,
+      "width_mm": 348.5,
+      "height_mm": 10.93611111111111,
+      "font_pt": 25
+    },
+    {
+      "text": "REVERSED CLAIM: the shift to cultural rule triggered the March 1st Movement.",
+      "x_mm": 47,
+      "y_mm": 1001,
+      "width_mm": 348.5,
+      "height_mm": 10.93611111111111,
+      "font_pt": 25
+    },
+    {
+      "text": "The verifier incorrectly passed this claim. Other misses involved Mozart’s appointment and the “3–5 evaluators / 75%” paraphrase.",
+      "x_mm": 47,
+      "y_mm": 1040,
+      "width_mm": 348.5,
+      "height_mm": 21.87222222222222,
+      "font_pt": 25
+    },
+    {
+      "text": "Next: controlled tests of passage boundaries and semantic relations.",
+      "x_mm": 47,
+      "y_mm": 1090,
+      "width_mm": 348.5,
+      "height_mm": 10.061222222222222,
+      "font_pt": 23
+    },
+    {
+      "text": "05 / EVALUATION",
+      "x_mm": 445.5,
+      "y_mm": 517,
+      "width_mm": 348.5,
+      "height_mm": 7.874,
+      "font_pt": 18
+    },
+    {
+      "text": "Results with explicit scope",
+      "x_mm": 445.5,
+      "y_mm": 531,
+      "width_mm": 348.5,
+      "height_mm": 13.998222222222221,
+      "font_pt": 32
+    },
+    {
+      "text": "40-pair PyTorch comparison*",
+      "x_mm": 445.5,
+      "y_mm": 558,
+      "width_mm": 348.5,
+      "height_mm": 11.810999999999998,
+      "font_pt": 27
+    },
+    {
+      "text": "Model",
+      "x_mm": 445.5,
+      "y_mm": 581,
+      "width_mm": 210,
+      "height_mm": 9.623777777777777,
+      "font_pt": 22
+    },
+    {
+      "text": "Accuracy / F1",
+      "x_mm": 663.5,
+      "y_mm": 581,
+      "width_mm": 125,
+      "height_mm": 9.623777777777777,
+      "font_pt": 22
+    },
+    {
+      "text": "Pretrained DeBERTa",
+      "x_mm": 448.5,
+      "y_mm": 602,
+      "width_mm": 210,
+      "height_mm": 10.061222222222222,
+      "font_pt": 23
+    },
+    {
+      "text": "87.5% / 0.8730",
+      "x_mm": 663.5,
+      "y_mm": 602,
+      "width_mm": 125,
+      "height_mm": 9.623777777777777,
+      "font_pt": 22
+    },
+    {
+      "text": "Fine-tuned DeBERTa",
+      "x_mm": 448.5,
+      "y_mm": 622,
+      "width_mm": 210,
+      "height_mm": 10.061222222222222,
+      "font_pt": 23
+    },
+    {
+      "text": "87.5% / 0.8730",
+      "x_mm": 663.5,
+      "y_mm": 622,
+      "width_mm": 125,
+      "height_mm": 9.623777777777777,
+      "font_pt": 22
+    },
+    {
+      "text": "36-case PDF workflow: macro-F1 0.9042;\n1 false PASS, 2 false BLOCKs.\nAnnotated page retrieved: 12 / 12 supported cases.",
+      "x_mm": 445.5,
+      "y_mm": 649,
+      "width_mm": 348.5,
+      "height_mm": 31.495999999999995,
+      "font_pt": 24
+    },
+    {
+      "text": "*One label is uncertain. Both models score 35/39 on the sufficient-evidence subset (post-hoc). No superiority was observed. Five invalid-input checks passed.",
+      "x_mm": 445.5,
+      "y_mm": 700,
+      "width_mm": 348.5,
+      "height_mm": 18.372666666666664,
+      "font_pt": 21
+    },
+    {
+      "text": "06 / DEPLOYMENT BENCHMARK",
+      "x_mm": 445.5,
+      "y_mm": 783,
+      "width_mm": 348.5,
+      "height_mm": 7.874,
+      "font_pt": 18
+    },
+    {
+      "text": "Latency increases under concurrency",
+      "x_mm": 445.5,
+      "y_mm": 797,
+      "width_mm": 348.5,
+      "height_mm": 13.998222222222221,
+      "font_pt": 32
+    },
+    {
+      "text": "C1",
+      "x_mm": 445.5,
+      "y_mm": 833,
+      "width_mm": 53,
+      "height_mm": 10.498666666666665,
+      "font_pt": 24
+    },
+    {
+      "text": "0.33 s",
+      "x_mm": 682.5,
+      "y_mm": 833,
+      "width_mm": 112,
+      "height_mm": 10.93611111111111,
+      "font_pt": 25
+    },
+    {
+      "text": "C4",
+      "x_mm": 445.5,
+      "y_mm": 861,
+      "width_mm": 53,
+      "height_mm": 10.498666666666665,
+      "font_pt": 24
+    },
+    {
+      "text": "1.08 s",
+      "x_mm": 682.5,
+      "y_mm": 861,
+      "width_mm": 112,
+      "height_mm": 10.93611111111111,
+      "font_pt": 25
+    },
+    {
+      "text": "C8",
+      "x_mm": 445.5,
+      "y_mm": 889,
+      "width_mm": 53,
+      "height_mm": 10.498666666666665,
+      "font_pt": 24
+    },
+    {
+      "text": "1.52 s",
+      "x_mm": 682.5,
+      "y_mm": 889,
+      "width_mm": 112,
+      "height_mm": 10.93611111111111,
+      "font_pt": 25
+    },
+    {
+      "text": "Bars: end-to-end p99. 80 requests per level; 208–285 tokens; ONNX FP32, 4 ORT threads. Warmups excluded. One run; tail estimates are noisy.",
+      "x_mm": 445.5,
+      "y_mm": 923,
+      "width_mm": 348.5,
+      "height_mm": 19.247555555555554,
+      "font_pt": 22
+    },
+    {
+      "text": "07 / LIMITS & CONCLUSION",
+      "x_mm": 445.5,
+      "y_mm": 1001,
+      "width_mm": 348.5,
+      "height_mm": 7.874,
+      "font_pt": 18
+    },
+    {
+      "text": "A prototype, with measurable gaps",
+      "x_mm": 445.5,
+      "y_mm": 1015,
+      "width_mm": 348.5,
+      "height_mm": 13.998222222222221,
+      "font_pt": 32
+    },
+    {
+      "text": "Text-only PDFs; diagrams are not interpreted. Small curated samples and pending semantic citation review limit generalization. Fine-tuning did not outperform the baseline in this comparison.",
+      "x_mm": 445.5,
+      "y_mm": 1043,
+      "width_mm": 348.5,
+      "height_mm": 31.495999999999995,
+      "font_pt": 24
+    },
+    {
+      "text": "TAKEAWAY  Evaluate the evidence pipeline—not only the final verdict.",
+      "x_mm": 32,
+      "y_mm": 1135,
+      "width_mm": 777,
+      "height_mm": 13.560777777777776,
+      "font_pt": 31
+    },
+    {
+      "text": "References: [1] DeBERTaV3, arXiv:2111.09543.  [2] WANLI, Findings of EMNLP 2022, paper 508.",
+      "x_mm": 32,
+      "y_mm": 1158,
+      "width_mm": 777,
+      "height_mm": 7.436555555555554,
+      "font_pt": 17
+    },
+    {
+      "text": "Scope: PyTorch comparison reports the lecture-domain checkpoint; Docker/PDF tests use the voice ONNX checkpoint. Academic prototype.",
+      "x_mm": 32,
+      "y_mm": 1170,
+      "width_mm": 777,
+      "height_mm": 7.436555555555554,
+      "font_pt": 17
+    }
+  ]
+}

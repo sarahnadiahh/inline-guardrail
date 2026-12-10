@@ -10,6 +10,32 @@ import random
 LABELS = ('contradiction', 'entailment', 'neutral')
 
 
+def configure_trainable_layers(model, last_layers=None):
+    """Optionally freeze embeddings/lower encoder layers, retaining the NLI head."""
+    if last_layers is not None:
+        encoder = getattr(model.base_model, 'encoder', None)
+        layers = getattr(encoder, 'layer', None)
+        if layers is None or not 1 <= last_layers <= len(layers):
+            raise ValueError('train-last-layers must be within the encoder layer count.')
+        for parameter in model.base_model.parameters():
+            parameter.requires_grad = False
+        for layer in layers[-last_layers:]:
+            for parameter in layer.parameters():
+                parameter.requires_grad = True
+    return {'last_encoder_layers':last_layers,
+            'trainable_parameters':sum(p.numel() for p in model.parameters() if p.requires_grad),
+            'total_parameters':sum(p.numel() for p in model.parameters())}
+
+
+def set_training_mode(model, last_layers=None):
+    model.train()
+    if last_layers is not None:
+        # Keep dropout disabled in the frozen representation-producing blocks.
+        model.base_model.eval()
+        for layer in model.base_model.encoder.layer[-last_layers:]:
+            layer.train()
+
+
 def read_teacher_logits(path, training_path, rows):
     data = json.loads(path.read_text(encoding='utf-8'))
     if data['training_sha256'] != hashlib.sha256(training_path.read_bytes()).hexdigest():
@@ -178,6 +204,7 @@ def main():
     parser.add_argument('--ranking-weight', type=float, default=0, help='Auxiliary paired role-ranking loss weight; 0 preserves existing training')
     parser.add_argument('--pair-classification-weight', type=float, default=0, help='Extra three-class loss on paired role claims, anchoring their absolute scores')
     parser.add_argument('--ranking-every', type=int, default=8, help='Apply one role pair every N ordinary training batches')
+    parser.add_argument('--train-last-layers', type=int, help='Train only the last N encoder layers and NLI head; freeze other backbone parameters')
     args = parser.parse_args()
     if args.reuse_candidate_checkpoint and args.no_save_candidates:
         parser.error('reuse-candidate-checkpoint requires candidate retention')
@@ -189,6 +216,8 @@ def main():
         parser.error('distillation requires cached teacher scores')
     if args.epochs < 1 or args.batch_size < 1 or args.lr <= 0:
         parser.error('epochs, batch-size and learning rate must be positive')
+    if args.train_last_layers is not None and args.train_last_layers < 1:
+        parser.error('train-last-layers must be positive')
     if args.ranking_weight < 0 or args.pair_classification_weight < 0 or args.ranking_every < 1:
         parser.error('ranking-weight must be nonnegative and ranking-every positive')
     if args.min_block_recall is not None and not 0 <= args.min_block_recall <= 1:
@@ -227,6 +256,11 @@ def main():
     if set(label_ids) != set(LABELS) or model.config.num_labels != 3:
         parser.error('Source must be a three-class NLI model with explicit semantic labels.')
     model.to(device)
+    try:
+        trainable_configuration = configure_trainable_layers(model,args.train_last_layers)
+    except ValueError as error:
+        parser.error(str(error))
+    print('Trainable parameters: '+json.dumps(trainable_configuration),flush=True)
 
     def progress(iterable, description, unit):
         return tqdm(iterable, desc=description, unit=unit, mininterval=1.0,
@@ -287,7 +321,7 @@ def main():
 
     args.output.mkdir(parents=True, exist_ok=True)
     report = {'arguments': {key: str(value) if isinstance(value, Path) else value for key, value in vars(args).items()},
-              'data_audit': audit, 'label_ids': label_ids,
+              'data_audit': audit, 'label_ids': label_ids, 'trainable_configuration':trainable_configuration,
               'validation_baseline': evaluate('validation', 'Baseline validation'), 'epochs': []}
     if teacher_logits is not None:
         report['preservation'] = {'teacher_scores_sha256':hashlib.sha256(args.teacher_scores.read_bytes()).hexdigest(),
@@ -313,12 +347,12 @@ def main():
     best_epoch = 0
     best_checkpoint = None
     best_step = None
-    optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=.01)
+    optimizer = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=args.lr, weight_decay=.01)
     generator = torch.Generator().manual_seed(args.seed)
     loader = DataLoader(encoded['train'], batch_size=args.batch_size, shuffle=True, generator=generator, collate_fn=collate)
     print(f'Role-ranking pairs: {len(ranking_pairs)}; weight={args.ranking_weight}; interval={args.ranking_every}', flush=True)
     for epoch in range(1, args.epochs + 1):
-        model.train(); loss_sum = 0
+        set_training_mode(model,args.train_last_layers); loss_sum = 0
         ranking_order = list(ranking_pairs)
         random.Random(args.seed + epoch).shuffle(ranking_order)
         ranking_updates = 0
@@ -347,7 +381,7 @@ def main():
                 pair_output = model(**paired)
                 pair_scores = pair_output.logits.softmax(-1)[:, label_ids['entailment']]
                 pair_loss = ranking_penalty(pair_scores[:1], pair_scores[1:])
-                model.train()
+                set_training_mode(model,args.train_last_layers)
                 loss = loss + args.ranking_weight * pair_loss + args.pair_classification_weight * pair_output.loss
                 ranking_updates += 1
                 ranking_loss_sum += float(pair_loss.detach())
@@ -374,7 +408,7 @@ def main():
                 report['selected_epoch'] = best_epoch; report['selected_step'] = best_step
                 report['selected_model'] = str(best_checkpoint) if best_checkpoint else 'source baseline; no eligible validation improvement'
                 (args.output / 'report.json').write_text(json.dumps(report,indent=2),encoding='utf-8')
-                model.train()
+                set_training_mode(model,args.train_last_layers)
         validation = evaluate('validation', f'Validation after epoch {epoch}')
         guard, regressions = check_guard(f'Paraphrase validation after epoch {epoch}')
         score = validation['guardrail']['macro_f1']
