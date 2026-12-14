@@ -27,7 +27,7 @@ challenge set; they are not population accuracy or an independent benchmark.
 
 ## Review and reporting
 
-1. Ask a teammate to review `frozen_challenge_v1/label_review.csv`, preferably
+1. Review `frozen_challenge_v1/label_review.csv`, preferably
    before viewing the prediction report. Record keep/change/exclude and notes.
 2. Preserve the original labels and report. If labels need correction, create
    a versioned evaluation and document corrections before comparing results.
@@ -42,6 +42,6 @@ and HTTP concurrency. p95 is descriptive over only 48 measurements. This does
 not establish a P99 service latency target. Architecture and backend both differ
 between some models, so their latency comparison does not isolate fine-tuning.
 
-A final system evaluation also needs new PDF questions with human-selected
-supporting pages. Measure retrieval success separately from classification;
+A final system evaluation also needs new PDF questions with supporting pages. 
+Measure retrieval success separately from classification;
 correct classification cannot recover evidence that was never retrieved.
