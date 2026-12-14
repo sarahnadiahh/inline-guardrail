@@ -1,9 +1,0 @@
-A0 PORTRAIT: 841 x 1189 mm. One page/slide.
-Print the PDF at 100% / Actual Size on A0 paper; do not stretch or fit to a different paper size.
-The PowerPoint contains editable text and shapes. Replace the author, university/department and advisor placeholders.
-Draft: confirm checkpoint identity for the original PyTorch run and complete the semantic citation review before final submission.
-PDF chart values come from reports/final_evaluation_review/benchmark_corrected.json.
-36-case results: training_runs/new_pdf_workflow_v1/report.json.
-Model comparison: original 40-case scores retained; one insufficient-evidence case disclosed.
-References: https://arxiv.org/abs/2111.09543 and https://aclanthology.org/2022.findings-emnlp.508/
-Preview PNG is for review, not printing. PDF contains vector text/shapes with embedded fonts.

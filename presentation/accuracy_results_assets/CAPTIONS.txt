@@ -1,0 +1,7 @@
+Table: Model and PDF verification results at a fixed entailment threshold of 0.50. Both models have identical binary decisions on the 40-pair comparison. One case has insufficient evidence; the 39-case result is a post-hoc sensitivity analysis.
+
+Figure: Accuracy and BLOCK recall for the two model checkpoints and the local PDF workflow. Evaluation units and samples differ; percentages are not pooled and do not imply comparable population performance.
+
+Interpretation: Fine-tuning produced no observed advantage in this comparison. The PDF workflow scored 33/36, with one false PASS and two false BLOCKs.
+
+PNG files: 300 dpi. PDF files: vector. PowerPoint: two editable slides. Insert at preserved aspect ratio.

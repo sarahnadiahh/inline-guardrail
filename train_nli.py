@@ -84,6 +84,54 @@ def text_key(text):
     return hashlib.sha256(' '.join(text.casefold().split()).encode()).hexdigest()
 
 
+def resolve_focus_indices(training_rows, focus_rows):
+    """Extra practice is allowed only on exact, label-consistent training pairs."""
+    lookup={(text_key(r['context']),text_key(r['response'])):(i,r)
+            for i,r in enumerate(training_rows)}
+    indices=[]
+    for row in focus_rows:
+        match=lookup.get((text_key(row['context']),text_key(row['response'])))
+        if match is None:
+            raise ValueError('Every focus example must already be in the training split.')
+        index,original=match
+        if row['nli_label']!=original['nli_label'] or row['group']!=original['group']:
+            raise ValueError('Focus labels and groups must match their training rows.')
+        if index in indices:
+            raise ValueError('Duplicate focused training example.')
+        indices.append(index)
+    if not indices:
+        raise ValueError('Focus set cannot be empty.')
+    return indices
+
+
+def focus_batch_indices(order, update, batch_size):
+    if not order or batch_size<1:
+        raise ValueError('Focus order and batch size must be nonempty/positive.')
+    return [order[(update*batch_size+i)%len(order)] for i in range(batch_size)]
+
+
+def resolve_context_contrasts(training_rows, contrast_rows):
+    indices=resolve_focus_indices(training_rows,contrast_rows)
+    groups={}
+    for row,index in zip(contrast_rows,indices):
+        groups.setdefault(row['group'],[]).append((row,index))
+    result=[]
+    for group,items in groups.items():
+        if len(items)!=3 or {r['nli_label'] for r,_ in items}!=set(LABELS):
+            raise ValueError('Each context contrast needs one row per NLI class.')
+        if len({text_key(r['response']) for r,_ in items})!=1 or len({text_key(r['context']) for r,_ in items})!=3:
+            raise ValueError('Context contrasts must share one claim across three distinct contexts.')
+        by_label={r['nli_label']:i for r,i in items}
+        result.append((by_label['entailment'],by_label['contradiction'],by_label['neutral']))
+    return result
+
+
+def context_contrast_penalty(entailment_scores, margin=.2):
+    if entailment_scores.ndim!=1 or len(entailment_scores)!=3:
+        raise ValueError('Expected entailment scores for supporting, contradicting and neutral contexts.')
+    return (margin+entailment_scores[1:]-entailment_scores[0]).clamp(min=0).mean()
+
+
 def read_examples(path):
     rows = []
     pairs = set()
@@ -205,6 +253,14 @@ def main():
     parser.add_argument('--pair-classification-weight', type=float, default=0, help='Extra three-class loss on paired role claims, anchoring their absolute scores')
     parser.add_argument('--ranking-every', type=int, default=8, help='Apply one role pair every N ordinary training batches')
     parser.add_argument('--train-last-layers', type=int, help='Train only the last N encoder layers and NLI head; freeze other backbone parameters')
+    parser.add_argument('--focus-training', type=Path, help='Reviewed subset of --train receiving extra supervised practice')
+    parser.add_argument('--focus-weight', type=float, default=0)
+    parser.add_argument('--focus-every', type=int, default=4, help='Add one focused batch every N ordinary batches')
+    parser.add_argument('--context-contrasts', type=Path, help='Training subset grouped as identical-claim, three-context triplets')
+    parser.add_argument('--context-contrast-weight',type=float,default=0)
+    parser.add_argument('--context-contrast-every',type=int,default=1)
+    parser.add_argument('--context-contrast-margin',type=float,default=.2)
+    parser.add_argument('--max-steps-per-epoch',type=int,default=0,help='0 uses all batches; positive values cap each epoch')
     args = parser.parse_args()
     if args.reuse_candidate_checkpoint and args.no_save_candidates:
         parser.error('reuse-candidate-checkpoint requires candidate retention')
@@ -222,15 +278,33 @@ def main():
         parser.error('ranking-weight must be nonnegative and ranking-every positive')
     if args.min_block_recall is not None and not 0 <= args.min_block_recall <= 1:
         parser.error('min-block-recall must be between 0 and 1')
+    if not math.isfinite(args.focus_weight) or args.focus_weight<0 or args.focus_every<1:
+        parser.error('focus-weight must be nonnegative and focus-every positive')
+    if bool(args.focus_training) != bool(args.focus_weight):
+        parser.error('Use focus-training and a positive focus-weight together')
+    if not math.isfinite(args.context_contrast_weight) or args.context_contrast_weight<0 or args.context_contrast_every<1:
+        parser.error('Context contrast weight must be nonnegative and interval positive')
+    if bool(args.context_contrasts)!=bool(args.context_contrast_weight):
+        parser.error('Use context-contrasts and a positive context-contrast-weight together')
+    if not math.isfinite(args.context_contrast_margin) or not 0<=args.context_contrast_margin<=1 or args.max_steps_per_epoch<0:
+        parser.error('Contrast margin must be in [0,1]; max-steps-per-epoch must be nonnegative')
     try:
         splits = {name: read_examples(path) for name, path in [('train', args.train), ('validation', args.validation), ('test', args.test)]}
         if args.paraphrase_validation:
             splits['paraphrase_validation'] = read_examples(args.paraphrase_validation)
         audit = audit_splits(splits)
         teacher_logits = read_teacher_logits(args.teacher_scores,args.train,splits['train']) if args.distillation_weight else None
+        focus_rows=read_examples(args.focus_training) if args.focus_training else []
+        focus_indices=resolve_focus_indices(splits['train'],focus_rows) if focus_rows else []
+        contrast_rows=read_examples(args.context_contrasts) if args.context_contrasts else []
+        context_contrasts=resolve_context_contrasts(splits['train'],contrast_rows) if contrast_rows else []
     except (ValueError, OSError) as error:
         parser.error(str(error))
     print(json.dumps(audit, indent=2), flush=True)
+    if focus_indices:
+        print(f'Focused training subset: {len(focus_indices)} pairs; weight={args.focus_weight}; interval={args.focus_every}',flush=True)
+    if context_contrasts:
+        print(f'Context contrasts: {len(context_contrasts)} complete triplets; weight={args.context_contrast_weight}',flush=True)
     ranking_pairs = role_ranking_pairs(splits['train'])
     if (args.ranking_weight or args.pair_classification_weight) and not ranking_pairs:
         parser.error('Ranking needs matched role-family entailment/contradiction training examples.')
@@ -323,6 +397,17 @@ def main():
     report = {'arguments': {key: str(value) if isinstance(value, Path) else value for key, value in vars(args).items()},
               'data_audit': audit, 'label_ids': label_ids, 'trainable_configuration':trainable_configuration,
               'validation_baseline': evaluate('validation', 'Baseline validation'), 'epochs': []}
+    if focus_indices:
+        report['focus_configuration']={'training_subset_examples':len(focus_indices),
+            'sha256':hashlib.sha256(args.focus_training.read_bytes()).hexdigest(),
+            'weight':args.focus_weight,'every_ordinary_batches':args.focus_every,
+            'policy':'Extra three-class supervision on exact existing training rows only; no evaluation examples or extra teacher targets.'}
+    if context_contrasts:
+        report['context_contrast_configuration']={'groups':len(context_contrasts),
+            'sha256':hashlib.sha256(args.context_contrasts.read_bytes()).hexdigest(),
+            'weight':args.context_contrast_weight,'margin':args.context_contrast_margin,
+            'every_ordinary_batches':args.context_contrast_every,
+            'policy':'Three-class CE plus entailment-score margin on same-claim triplets drawn only from the training split.'}
     if teacher_logits is not None:
         report['preservation'] = {'teacher_scores_sha256':hashlib.sha256(args.teacher_scores.read_bytes()).hexdigest(),
             'eligible_training_rows':sum(item['_teacher_mask'] for item in encoded['train']),
@@ -350,6 +435,7 @@ def main():
     optimizer = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=args.lr, weight_decay=.01)
     generator = torch.Generator().manual_seed(args.seed)
     loader = DataLoader(encoded['train'], batch_size=args.batch_size, shuffle=True, generator=generator, collate_fn=collate)
+    steps_per_epoch=min(len(loader),args.max_steps_per_epoch or len(loader))
     print(f'Role-ranking pairs: {len(ranking_pairs)}; weight={args.ranking_weight}; interval={args.ranking_every}', flush=True)
     for epoch in range(1, args.epochs + 1):
         set_training_mode(model,args.train_last_layers); loss_sum = 0
@@ -358,9 +444,17 @@ def main():
         ranking_updates = 0
         ranking_loss_sum = 0
         preservation_sum = 0
-        print(f'Training epoch {epoch}/{args.epochs}: {len(loader)} batches on {device}', flush=True)
-        training = progress(loader, f'Training epoch {epoch}/{args.epochs}', 'batch')
-        for step, batch in enumerate(training, 1):
+        focus_order=list(focus_indices)
+        random.Random(args.seed+epoch+1037).shuffle(focus_order)
+        focus_updates=0;focus_loss_sum=0
+        contrast_order=list(context_contrasts)
+        random.Random(args.seed+epoch+2037).shuffle(contrast_order)
+        contrast_updates=0;contrast_loss_sum=0
+        print(f'Training epoch {epoch}/{args.epochs}: {steps_per_epoch} batches on {device}', flush=True)
+        training = progress(range(1,steps_per_epoch+1), f'Training epoch {epoch}/{args.epochs}', 'batch')
+        iterator=iter(loader)
+        for step in training:
+            batch=next(iterator)
             optimizer.zero_grad(set_to_none=True)
             teacher = batch.pop('_teacher_logits',None)
             teacher_mask = batch.pop('_teacher_mask',None)
@@ -385,13 +479,33 @@ def main():
                 loss = loss + args.ranking_weight * pair_loss + args.pair_classification_weight * pair_output.loss
                 ranking_updates += 1
                 ranking_loss_sum += float(pair_loss.detach())
+            if focus_order and step % args.focus_every == 0:
+                selected=focus_batch_indices(focus_order,focus_updates,args.batch_size)
+                focused=collate([encoded['train'][index] for index in selected])
+                focused.pop('_teacher_logits',None);focused.pop('_teacher_mask',None)
+                focus_loss=model(**focused).loss
+                loss=loss+args.focus_weight*focus_loss
+                focus_updates+=1;focus_loss_sum+=float(focus_loss.detach())
+            if contrast_order and step % args.context_contrast_every == 0:
+                indices=contrast_order[contrast_updates%len(contrast_order)]
+                triplet=collate([encoded['train'][index] for index in indices])
+                triplet.pop('_teacher_logits',None);triplet.pop('_teacher_mask',None)
+                triplet_output=model(**triplet)
+                support=triplet_output.logits.softmax(-1)[:,label_ids['entailment']]
+                contrast_loss=triplet_output.loss+context_contrast_penalty(support,args.context_contrast_margin)
+                loss=loss+args.context_contrast_weight*contrast_loss
+                contrast_updates+=1;contrast_loss_sum+=float(contrast_loss.detach())
             loss.backward(); torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0); optimizer.step()
             loss_sum += float(loss.detach())
             postfix = {'loss':f'{loss_sum / step:.4f}'}
             if teacher_logits is not None:
                 postfix['preserve'] = f'{preservation_sum/step:.4f}'
+            if focus_updates:
+                postfix['focus']=f'{focus_loss_sum/focus_updates:.4f}'
+            if contrast_updates:
+                postfix['contrast']=f'{contrast_loss_sum/contrast_updates:.4f}'
             training.set_postfix(postfix, refresh=False)
-            if args.eval_every_steps and step % args.eval_every_steps == 0 and step < len(loader):
+            if args.eval_every_steps and step % args.eval_every_steps == 0 and step < steps_per_epoch:
                 current = evaluate('validation', f'Validation epoch {epoch} step {step}')
                 guard, regressions = check_guard(f'Paraphrase validation epoch {epoch} step {step}')
                 eligible = checkpoint_eligible(current, best_score, minimum_block_recall) and not regressions
@@ -422,9 +536,13 @@ def main():
             print(f'Retaining experimental epoch {epoch} at {candidate_path} (not activated)...', flush=True)
             model.save_pretrained(candidate_path); tokenizer.save_pretrained(candidate_path)
         eligible = checkpoint_eligible(validation, best_score, minimum_block_recall) and not regressions
-        report['epochs'].append({'epoch': epoch, 'train_loss': loss_sum / len(loader), 'validation': validation,
+        report['epochs'].append({'epoch': epoch, 'train_loss': loss_sum / steps_per_epoch, 'validation': validation,
+                                 'training_batches':steps_per_epoch,'context_contrast_updates':contrast_updates,
+                                 'mean_context_contrast_loss':contrast_loss_sum/contrast_updates if contrast_updates else None,
+                                 'focus_updates':focus_updates,
+                                 'mean_focus_loss':focus_loss_sum/focus_updates if focus_updates else None,
                                  'ranking_updates': ranking_updates,
-                                 'mean_preservation_loss': preservation_sum/len(loader) if teacher_logits is not None else None,
+                                 'mean_preservation_loss': preservation_sum/steps_per_epoch if teacher_logits is not None else None,
                                  'paraphrase_validation': guard, 'guard_regressions': regressions,
                                  'mean_ranking_loss': ranking_loss_sum / ranking_updates if ranking_updates else None,
                                  'checkpoint_eligible': eligible, 'candidate_checkpoint': str(candidate_path) if candidate_path else None,
@@ -439,7 +557,7 @@ def main():
         else:
             print('No threshold in the validation grid improved baseline F1 while meeting the BLOCK-recall floor.', flush=True)
         if eligible:
-            best_score = score; best_epoch = epoch; best_step = len(loader)
+            best_score = score; best_epoch = epoch; best_step = steps_per_epoch
             if args.reuse_candidate_checkpoint:
                 best_checkpoint = candidate_path
                 print(f'Selecting retained checkpoint: {best_checkpoint} (no duplicate copy)', flush=True)

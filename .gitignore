@@ -39,3 +39,15 @@ training_data/deberta_voice_mix/
 /latency_comparison.json
 /semantic_results*.json
 /slide_accuracy_comparison.json
+
+# Office lock files and generated poster drafts; retain the final root poster.
+~$*
+/presentation/poster_a0_english/
+/presentation/poster_reference_style/
+/presentation/poster_with_graphs/
+/presentation/reference_poster_preview.png
+/presentation/make_a0_poster.py
+/presentation/make_reference_style_poster.py
+/presentation/accuracy_results_assets/preview.png
+/presentation/accuracy_results_assets/experimental_results_rough_layout.png
+/presentation/confusion_matrix_assets/preview.png

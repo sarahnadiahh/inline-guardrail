@@ -1,4 +1,4 @@
-from pathlib import Path
+﻿from pathlib import Path
 from pptx import Presentation
 from pptx.util import Cm, Pt
 from pptx.dml.color import RGBColor
@@ -148,7 +148,7 @@ add_text(tb1, [
     ("• Research Question: Where do failures arise—text extraction, retrieval, passage construction, or NLI interpretation?", 15, False, TEXT_MAIN, PP_ALIGN.LEFT),
 ], margin_cm=0.2)
 
-add_card(2.0, 42.0, 38.4, 23.0, "2", "System Architecture & NLI Verification Gate")
+add_card(2.0, 42.0, 38.4, 23.0, "2", "Methodology: Verification Pipeline & Model Training")
 tb2_top = slide.shapes.add_textbox(Cm(3.1), Cm(45.0), Cm(36.2), Cm(2.2))
 add_text(tb2_top, [("FastAPI + Uvicorn + ONNX Runtime (ORT_THREADS=4), served via Docker Compose (/v1/demo/pdf and /predict). Generation is optional in local-answer mode.", 15, False, TEXT_MAIN, PP_ALIGN.LEFT)], margin_cm=0.2)
 
@@ -184,9 +184,12 @@ for i, (ptxt, pbg, pfg) in enumerate(pills):
 
 tb2_bot = slide.shapes.add_textbox(Cm(3.1), Cm(55.0), Cm(36.2), Cm(9.5))
 add_text(tb2_bot, [
-    ("• 3-Class NLI Formulation: Jointly encodes (evidence, claim) (<=512 tokens) into 0: contradiction, 1: entailment, and 2: neutral.", 14.5, False, TEXT_MAIN, PP_ALIGN.LEFT),
-    ("• Fine-Tuning Mixture: deberta_lecture_domain_run1 blends WANLI, reviewed PAWS paraphrases, synthetic role/voice pairs, and lecture examples.", 14.5, False, TEXT_MAIN, PP_ALIGN.LEFT),
-    ("• Deployment Artifact: Docker serves the frozen FP32 ONNX graph (deberta_voice_run1/optimized/deberta_fp32.onnx).", 14.5, False, TEXT_MAIN, PP_ALIGN.LEFT),
+    ("• Task. DeBERTa jointly encodes evidence and a claim (up to 512 tokens) and predicts entailment, contradiction, or neutral.", 14.5, False, TEXT_MAIN, PP_ALIGN.LEFT),
+    ("• Training data. We used 1,883 labeled pairs from WANLI, reviewed PAWS paraphrases, synthetic role and voice examples, and lecture material.", 14.5, False, TEXT_MAIN, PP_ALIGN.LEFT),
+    ("• Fine-tuning. We fine-tuned NLI DeBERTa-v3-small for one epoch with AdamW (learning rate 10⁻⁶, batch size 4).", 14.5, False, TEXT_MAIN, PP_ALIGN.LEFT),
+    ("• Objective. Cross-entropy rewarded correct labels. A distillation loss encouraged the model to retain the pretrained model’s predictions.", 14.5, False, TEXT_MAIN, PP_ALIGN.LEFT),
+    ("• Selection. We evaluated every 75 steps and selected step 75 for the lecture-domain comparison (validation macro-F1 of 0.7935).", 14.5, False, TEXT_MAIN, PP_ALIGN.LEFT),
+    ("• Deployment. The Docker benchmark used a separate checkpoint, deberta_voice_run1, exported to FP32 ONNX.", 14.5, False, TEXT_MAIN, PP_ALIGN.LEFT),
 ], margin_cm=0.2)
 
 add_card(2.0, 66.2, 38.4, 21.6, "3", "Evaluation Corpora & Multi-Layer Protocol")

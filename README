@@ -1,10 +1,136 @@
-Capstone Design Course Project
+# Inline Guardrail Microservice
 
-Run code in local terminal
-1. Open terminal in inline-guardrail folder
-2. In terminal:
-    python -m venv venv
-    venv\Scripts\activate
-3. Run server: uvicorn app:app --host 0.0.0.0 --port 8000
-4. Open second terminal in folder
-5. Run python test.py
+Source-grounded PASS/BLOCK verification for reference text and text-based lecture
+PDFs. The demo can generate an answer with Gemini or check an answer locally.
+The current deployed checkpoint is the verified DeBERTa ONNX FP32 export in
+training_runs/deberta_voice_run1/optimized. Experimental training runs do not
+automatically replace it.
+
+## Model files required
+
+Model weights and training_runs are excluded from Git. A fresh GitHub clone alone
+cannot start this demo. Obtain the verified export from the project owner and
+place these files in training_runs/deberta_voice_run1/optimized/:
+
+- deberta_fp32.onnx
+- tokenizer.json
+- tokenizer_config.json
+- verification.json (also required by the local PowerShell launcher)
+
+Do not rename a different checkpoint to these filenames. No retraining is needed
+to run the existing demo.
+
+## Start locally on Windows (existing project setup)
+
+Open PowerShell in the inline-guardrail folder. If the existing venv and model
+files are already present, run:
+
+```powershell
+.\start_deberta_optimized_demo.ps1
+```
+
+Wait for `Application startup complete`, then open:
+
+- Demo: http://127.0.0.1:8000/
+- API docs: http://127.0.0.1:8000/docs
+- Health: http://127.0.0.1:8000/health
+
+Keep the terminal running. Press Ctrl+C to stop the local server. You do not need
+to run test.py or activate the virtual environment to open the demo. The launcher
+sets MODEL_DIR, ONNX_PATH and ORT_THREADS=4 for the current app.
+
+For a new local environment, install Python 3.11 and the model files above, then:
+
+```powershell
+python -m venv venv
+.\venv\Scripts\python.exe -m pip install -r requirements.txt
+.\start_deberta_optimized_demo.ps1
+```
+
+If PowerShell blocks scripts, the following applies the policy override only to
+that PowerShell process; it does not change your machine's saved execution policy:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\start_deberta_optimized_demo.ps1
+```
+
+## Start with Docker instead
+
+Use this instead of running the local server on the same port. Start Docker
+Desktop and wait until its Linux engine is ready. From the project folder:
+
+```powershell
+docker compose up -d --build guardrail-api
+docker compose logs -f guardrail-api
+```
+
+After application startup completes, open http://localhost:8000/ . The model files
+must exist before building; Docker packages the ONNX model and tokenizer into the
+image. The verification report is used by the local launcher, not by Docker.
+Press Ctrl+C to leave the log viewer; the container stays running. To stop it:
+
+```powershell
+docker compose stop guardrail-api
+```
+
+## Gemini key (optional)
+
+To generate answers, create a local .env file in the project folder containing:
+
+```dotenv
+GEMINI_API_KEY=PASTE_YOUR_KEY_HERE
+```
+
+Replace the placeholder with your own key. Keep .env private; it is excluded from
+Git and the Docker image. GEMINI_MODEL may optionally specify an available model;
+the demo's Refresh models control lists models returned for your key. Access,
+quotas and provider availability can vary.
+
+For Docker, .env settings are passed at container creation. After changing them:
+
+```powershell
+docker compose up -d --force-recreate guardrail-api
+```
+
+For a demo without Gemini, select `Check my own answer locally` and provide your
+reference text or PDF plus an answer. This mode does not use a Gemini key or quota.
+The current PDF workflow requires extractable text; image-only PDFs need a
+separate OCR step. The experimental Shinhallyu OCR scripts are not integrated
+into the demo.
+
+## Check startup
+
+In a second terminal:
+
+```powershell
+Invoke-RestMethod -Uri "http://127.0.0.1:8000/health"
+```
+
+Expected fields include status=ok, model_loaded=True, intra_op_num_threads=4,
+the three NLI labels, and pass_threshold=0.5. The inference endpoint is POST
+/predict; /v1/guardrail remains a compatibility alias.
+
+If startup fails:
+
+- Missing model/tokenizer: obtain the export and check the required paths above.
+- Port 8000 already in use: stop the other local server or guardrail-api container.
+- Cannot connect: inspect the startup terminal or Docker logs; wait until the
+  application has finished loading.
+- Gemini 429/503: local inference and provider generation are separate; try the
+  local-answer mode while investigating the provider error.
+
+127.0.0.1 and localhost refer to the laptop running the server. These URLs cannot
+be used by a friend on a distant laptop. Remote sharing needs a separately
+configured protected server/tunnel; do not reuse an expired temporary URL.
+
+## Development and benchmarks
+
+For local API tests and benchmark.py, also install:
+
+```powershell
+.\venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+```
+
+Training checks additionally need requirements-training.txt. See EXPERIMENTS.md
+for checkpoint scope and research limitations. Local benchmark latency measures
+the verifier API, not Gemini answer-generation time.
