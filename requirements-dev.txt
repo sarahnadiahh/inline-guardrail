@@ -1,0 +1,3 @@
+# Install after requirements.txt; training tests also need requirements-training.txt.
+# Used by FastAPI TestClient and the local benchmark client.
+httpx>=0.27,<1

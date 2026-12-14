@@ -1,0 +1,3 @@
+{"group":"example-library-document","context":"The library closes at 8 PM on weekdays.","response":"On weekdays, the library shuts at eight in the evening.","nli_label":"entailment"}
+{"group":"example-library-document","context":"The library closes at 8 PM on weekdays.","response":"The library closes at 10 PM on weekdays.","nli_label":"contradiction"}
+{"group":"example-library-document","context":"The library closes at 8 PM on weekdays.","response":"Library membership costs 20 dollars per month.","nli_label":"neutral"}

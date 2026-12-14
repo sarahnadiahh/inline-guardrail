@@ -1,0 +1,24 @@
+services:
+  guardrail-api:
+    build: .
+    image: inline-guardrail:latest
+    container_name: guardrail-api
+    ports:
+      - "8000:8000"
+    environment:
+      - ORT_THREADS=4
+      - MODEL_DIR=/app/training_runs/deberta_voice_run1/optimized
+      - ONNX_PATH=/app/training_runs/deberta_voice_run1/optimized/deberta_fp32.onnx
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GEMINI_MODEL=${GEMINI_MODEL:-}
+    deploy:
+      resources:
+        limits:
+          memory: 1536M
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 120s
+    restart: unless-stopped

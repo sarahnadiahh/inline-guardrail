@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#243345"/></marker></defs>
+<rect width="1600" height="900" fill="white"/>
+<g font-family="Arial, sans-serif">
+<text x="1520" y="57" text-anchor="end" font-size="34" font-weight="700" fill="#70458A">Inline Guardrail — Inference Overview</text>
+<text x="1520" y="91" text-anchor="end" font-size="18" fill="#697386">Lecture-slide workflow · answer generation and source-grounded verification</text>
+<polyline points="290,240 395,240" fill="none" stroke="#243345" stroke-width="3" marker-end="url(#arrow)"/>
+<polyline points="290,455 340,455 340,280 395,280" fill="none" stroke="#243345" stroke-width="3" marker-end="url(#arrow)"/>
+<polyline points="290,475 395,475" fill="none" stroke="#243345" stroke-width="3" marker-end="url(#arrow)"/>
+<polyline points="665,240 785,240" fill="none" stroke="#243345" stroke-width="3" marker-end="url(#arrow)"/>
+<polyline points="920,305 920,410" fill="none" stroke="#243345" stroke-width="3" marker-end="url(#arrow)"/>
+<polyline points="665,475 785,475" fill="none" stroke="#243345" stroke-width="3" marker-end="url(#arrow)"/>
+<polyline points="1055,475 1170,475" fill="none" stroke="#243345" stroke-width="3" marker-end="url(#arrow)"/>
+<polyline points="1345,410 1345,315" fill="none" stroke="#243345" stroke-width="3" marker-end="url(#arrow)"/>
+<rect x="65" y="190" width="225" height="100" rx="12" fill="#FFF3CF" stroke="#BB9C51" stroke-width="1.5"/>
+<text x="177.5" y="240.0" dominant-baseline="middle" text-anchor="middle" font-size="23" font-weight="700" fill="#243345">User question</text>
+<rect x="65" y="420" width="225" height="110" rx="12" fill="#FFF3CF" stroke="#BB9C51" stroke-width="1.5"/>
+<text x="177.5" y="457.75" dominant-baseline="middle" text-anchor="middle" font-size="23" font-weight="700" fill="#243345">Lecture slides</text>
+<text x="177.5" y="492.25" dominant-baseline="middle" text-anchor="middle" font-size="23" font-weight="400" fill="#243345">PDF</text>
+<rect x="395" y="175" width="270" height="130" rx="12" fill="#DCE7F8" stroke="#6E8DC4" stroke-width="1.5"/>
+<text x="530.0" y="222.0" dominant-baseline="middle" text-anchor="middle" font-size="24" font-weight="700" fill="#243345">Gemini</text>
+<text x="530.0" y="258.0" dominant-baseline="middle" text-anchor="middle" font-size="24" font-weight="400" fill="#243345">Answer generation</text>
+<rect x="395" y="410" width="270" height="130" rx="12" fill="#DCE7F8" stroke="#6E8DC4" stroke-width="1.5"/>
+<text x="530.0" y="458.5" dominant-baseline="middle" text-anchor="middle" font-size="22" font-weight="700" fill="#243345">PDF text extraction</text>
+<text x="530.0" y="491.5" dominant-baseline="middle" text-anchor="middle" font-size="22" font-weight="400" fill="#243345">Keep page numbers</text>
+<rect x="785" y="175" width="270" height="130" rx="12" fill="#DCE7F8" stroke="#6E8DC4" stroke-width="1.5"/>
+<text x="920.0" y="223.5" dominant-baseline="middle" text-anchor="middle" font-size="22" font-weight="700" fill="#243345">Answer claims</text>
+<text x="920.0" y="256.5" dominant-baseline="middle" text-anchor="middle" font-size="22" font-weight="400" fill="#243345">One factual claim each</text>
+<rect x="785" y="410" width="270" height="130" rx="12" fill="#DCE7F8" stroke="#6E8DC4" stroke-width="1.5"/>
+<text x="920.0" y="442.0" dominant-baseline="middle" text-anchor="middle" font-size="22" font-weight="700" fill="#243345">Passage retrieval</text>
+<text x="920.0" y="475.0" dominant-baseline="middle" text-anchor="middle" font-size="22" font-weight="400" fill="#243345">Lexical ranking</text>
+<text x="920.0" y="508.0" dominant-baseline="middle" text-anchor="middle" font-size="22" font-weight="400" fill="#243345">Top 3 per claim</text>
+<rect x="1170" y="410" width="350" height="130" rx="12" fill="#F9E8DB" stroke="#BC9272" stroke-width="1.5"/>
+<text x="1345.0" y="442.0" dominant-baseline="middle" text-anchor="middle" font-size="22" font-weight="700" fill="#243345">Fine-tuned DeBERTa</text>
+<text x="1345.0" y="475.0" dominant-baseline="middle" text-anchor="middle" font-size="22" font-weight="400" fill="#243345">Claim + evidence passage</text>
+<text x="1345.0" y="508.0" dominant-baseline="middle" text-anchor="middle" font-size="22" font-weight="400" fill="#243345">ONNX Runtime · CPU</text>
+<rect x="1170" y="165" width="350" height="150" rx="12" fill="#E2EFE1" stroke="#7CA17A" stroke-width="1.5"/>
+<text x="1345.0" y="205.5" dominant-baseline="middle" text-anchor="middle" font-size="23" font-weight="700" fill="#243345">PASS / BLOCK</text>
+<text x="1345.0" y="240.0" dominant-baseline="middle" text-anchor="middle" font-size="23" font-weight="400" fill="#243345">PDF page + excerpt</text>
+<text x="1345.0" y="274.5" dominant-baseline="middle" text-anchor="middle" font-size="23" font-weight="400" fill="#243345">Evidence for each claim</text>
+<text x="78" y="110" font-size="17" fill="#70458A" font-weight="700">INPUTS</text>
+<text x="403" y="110" font-size="17" fill="#70458A" font-weight="700">GENERATION &amp; EXTRACTION</text>
+<text x="792" y="110" font-size="17" fill="#70458A" font-weight="700">CLAIMS &amp; EVIDENCE</text>
+<text x="1178" y="110" font-size="17" fill="#70458A" font-weight="700">VERIFICATION &amp; RESULT</text>
+<line x1="75" y1="746" x2="1520" y2="746" stroke="#DFE3E8"/>
+<text x="75" y="785" font-size="18" fill="#697386">Local-check option: a user-written answer replaces Gemini generation.</text>
+<text x="75" y="815" font-size="18" fill="#697386">The classifier checks each passage separately. A claim passes if at least one retrieved passage passes;</text>
+<text x="75" y="845" font-size="18" fill="#697386">the whole answer passes only when every checked claim passes. Missing support does not prove a claim false.</text>
+<text x="1520" y="885" text-anchor="end" font-size="20" fill="#70458A" font-weight="700">ipadkidz · Methodology</text>
+</g></svg>
