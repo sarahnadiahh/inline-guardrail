@@ -87,8 +87,52 @@ def topic_words(text):
     return [w[:-1] if w in ('interfaces', 'prototypes', 'systems') else w for w in tokens(text)]
 
 
+ACRONYM_PATTERN = re.compile(r'\b([A-Za-z][A-Za-z-]*(?:\s+[A-Za-z][A-Za-z-]*){0,10})\s*\(([A-Z]{2,8})\)')
+
+
+def acronym_expansion(prefix, acronym):
+    words = re.findall(r'[A-Za-z-]+', prefix)[-len(acronym):]
+    if len(words) == len(acronym) and ''.join(w[0].upper() for w in words) == acronym:
+        return tuple(topic_words(' '.join(words)))
+    return None
+
+
+def document_acronyms(pages):
+    """Only aliases explicitly expanded in this document may be normalized."""
+    aliases = set()
+    for page in pages:
+        for match in ACRONYM_PATTERN.finditer(normalize_slide_text(page['text'])):
+            expansion = acronym_expansion(match[1], match[2])
+            if expansion:
+                aliases.add((match[2], expansion))
+    return aliases
+
+
+def normalize_verified_acronyms(claim, aliases):
+    def replace(match):
+        expansion = acronym_expansion(match[1], match[2])
+        return match[1] if expansion and (match[2], expansion) in aliases else match[0]
+    return ACRONYM_PATTERN.sub(replace, claim)
+
+
 def coverage_topic(claim):
     """Extract the topic after a coverage verb, independent of the introductory wording."""
+    # Handle the opposite direction of category membership too: "X is a type
+    # of interface" and "One type of interface is X" have the same topic.
+    # This affects retrieval only. The original claim still goes to NLI.
+    forward = re.fullmatch(
+        r'(?:the )?([A-Za-z-]+(?:\s+[A-Za-z-]+){0,7}(?:\s*\([A-Z]{2,8}\))?)'
+        r'\s+(?:is|are)\s+(?:a|an)\s+(?:type|kind|category)\s+of\s+'
+        r'(?:an?\s+)?(?:interface|prototype|system)s?'
+        r'(?:\s+(?:listed|covered|discussed)\s+in\s+(?:the\s+)?(?:lecture|course|slides))?\.?',
+        claim.strip(), re.I)
+    if forward:
+        subject = forward[1]
+        acronym = re.fullmatch(r'(.+?)\s*\(([A-Z]{2,8})\)', subject)
+        if acronym and ''.join(w[0].upper() for w in re.findall(r'[A-Za-z]+', acronym[1])) == acronym[2]:
+            subject = acronym[1]
+        if not re.search(r'\b(?:not|never|only|always|must|can|cannot|will|without|no)\b', subject, re.I):
+            return topic_words(subject)
     membership = re.fullmatch(
         r'One (?:type|kind) of (?:interface|prototype|system) is (?:the |an? )?'
         r'([A-Za-z-]+(?:\s+[A-Za-z-]+){0,7})\.?', claim.strip(), re.I)
@@ -98,7 +142,7 @@ def coverage_topic(claim):
     match = re.fullmatch(r'(.+?)\b(?:includes?|covers?|describe[sd]?|discuss(?:es)?|will learn)\s+(.+?)\.?', claim.strip(), re.I)
     if not match:
         return []
-    if not re.search(r'\b(?:lecture|slides?|interfaces?|topics?|types?|kinds?|we)\b', match[1], re.I):
+    if not re.search(r'\b(?:lecture|course|slides?|interfaces?|topics?|types?|kinds?|we)\b', match[1], re.I):
         return []
     topic = topic_words(re.sub(r'\s*\([A-Z]{2,8}\)', '', match[2]))
     return topic if 1 <= len(topic) <= 8 else []
@@ -138,11 +182,21 @@ def retrieve(chunks, claim, question='', limit=3):
         if score > 0:
             ranked.append({**chunk, 'retrieval_score': round(score, 4),
                            'direct_topic_match': direct_topic_match(claim, chunk['excerpt'])})
-    return sorted(ranked, key=lambda c: (c['direct_topic_match'], c['retrieval_score']), reverse=True)[:limit]
+    ranked = sorted(ranked, key=lambda c: (c['direct_topic_match'], c['retrieval_score']), reverse=True)
+    selected = ranked[:limit]
+    # Reserve a literal overview passage for lecture-coverage claims, rather
+    # than spending all slots on repeated excerpts from detailed topic slides.
+    if topic and re.search(r'\b(?:listed|covered|discussed)\s+in\b', claim, re.I):
+        overview = next((c for c in ranked if c['direct_topic_match'] and
+                         re.search(r'\b(?:we will learn|topics covered|course outline|learning objectives)\b',
+                                   normalize_slide_text(c['excerpt']), re.I)), None)
+        if overview is not None and overview not in selected and selected:
+            selected[-1] = overview
+    return selected
 
 
 def split_statements(answer):
-    statements = [re.sub(r'^\s*(?:[-*•]|\d+[.)])\s+', '', s).strip()
+    statements = [re.sub(r'^\s*(?:[-*\u2022\u2013\u2014](?=[A-Za-z\s])\s*|\d+[.)]\s+)', '', s).strip()
                   for s in re.split(r'\n+|(?<=[.!?])\s+(?=[A-Z])', answer.strip()) if s.strip()]
     if not statements or len(statements) > 12:
         raise ValueError('Paste 1–12 sentences or bullet points at a time.')
@@ -236,6 +290,12 @@ def check_pdf_answer(data, answer, question, verify, request_class, validate_pai
         prepared = [{'statement': c, 'model_statement': c} for c in structured_claims]
         skipped = []
     prepared = [part for claim in prepared for part in split_category_claim(claim)]
+    aliases = document_acronyms(pages)
+    for claim in prepared:
+        model_statement = normalize_verified_acronyms(claim['model_statement'], aliases)
+        if model_statement != claim['model_statement']:
+            claim['model_statement'] = model_statement
+            claim['claim_normalization'] = 'source-confirmed acronym expansion retained; parenthetical acronym omitted'
     if len(prepared) > 12:
         raise ValueError('This answer expands to more than 12 claims. Ask a narrower question.')
     for claim in prepared:
