@@ -8,14 +8,80 @@ from pypdf import PdfReader
 
 MAX_BYTES = 12 * 1024 * 1024
 STOP = set('a an the is are was were be been of to in on at for and or with this that it its as by from does do what which how explain'.split())
+BULLET = r'[\uE000-\uF8FF\u2022\u25a0\u25a1\u25cf]'
+LIGATURES = str.maketrans({'\ufb00': 'ff', '\ufb01': 'fi', '\ufb02': 'fl',
+                          '\ufb03': 'ffi', '\ufb04': 'ffl', '\ufb05': 'st', '\ufb06': 'st'})
 
 
 def normalize_slide_text(text):
     """Remove extraction artifacts without paraphrasing or changing numbers/negation."""
-    text = unicodedata.normalize('NFC', text)
+    # Repair typographic ligatures without NFKC's changes to superscripts/numbers.
+    text = unicodedata.normalize('NFC', text).translate(LIGATURES)
     text = re.sub(r'[\uE000-\uF8FF\u2022\u25a0\u25a1\u25cf\ufffd]', ' ', text)
     text = text.replace('\u00ad', '')
     return ' '.join(text.split())
+
+
+def slide_body(page, pages):
+    """Return a literal body span; keep original page text for audit/display.
+
+    Only remove a repeated numbered first-line header and a matching boundary
+    page label when the document demonstrates that footer convention.
+    """
+    text = page['text']
+    lines = list(re.finditer(r'[^\r\n]+', text))
+    nonempty = [m for m in lines if m.group().strip()]
+    if not nonempty:
+        return text
+    starts = Counter(p['text'].strip().splitlines()[0].strip()
+                     for p in pages if p['text'].strip())
+    first = nonempty[0].group().strip()
+    start, end = 0, len(text)
+    if (starts[first] >= 3 and starts[first] >= len(pages) / 2
+            and re.match(r'^\d+\.\s+\S', first)):
+        start = nonempty[0].end()
+    footers = sum(bool(p['text'].strip()) and
+                  p['text'].strip().splitlines()[-1].strip() == str(p['page']) for p in pages)
+    if (footers >= 3 and footers >= len(pages) / 2
+            and nonempty[-1].group().strip() == str(page['page'])):
+        end = nonempty[-1].start()
+    return text[start:end].strip()
+
+
+def acronym_passages(text):
+    """Serialize explicit acronym lists, retaining the literal source span.
+
+    No knowledge lookup or answer-dependent rewriting: all list items must be
+    short noun labels, and their initials must match the heading exactly.
+    """
+    lines = list(re.finditer(r'[^\r\n]+', text))
+    for index, line in enumerate(lines):
+        heading = re.sub(r'^\s*' + BULLET + r'\s*', '', line.group()).strip()
+        match = re.fullmatch(r'(?:[A-Z]{2,8}:\s*)?([A-Z]{2,8})(?:\s+[Ii]nterface)?\s*:?', heading)
+        if not match:
+            continue
+        items = []
+        end = line.end()
+        for following in lines[index + 1:]:
+            item_match = re.fullmatch(r'\s*' + BULLET + r'\s*([A-Za-z][A-Za-z -]{0,60})\s*', following.group())
+            if not item_match:
+                if re.match(r'\s*' + BULLET, following.group()):
+                    items = []
+                break
+            item = item_match[1].strip()
+            if (len(item.split()) > 6 or re.search(
+                    r'\b(?:not|no|never|only|except|without|may|might|must|can|cannot|is|are|was|were|and|or)\b', item, re.I)):
+                items = []
+                break
+            items.append(item)
+            end = following.end()
+        if (2 <= len(items) <= 8 and ''.join(item[0].upper() for item in items) == match[1]):
+            expansion = ', '.join(items[:-1]) + (', and ' if len(items) > 2 else ' and ') + items[-1]
+            yield {'excerpt': text[line.start():end].strip(),
+                   'model_text': f'{match[1]} stands for {expansion}.',
+                   'acronym': match[1], 'expansion_items': items,
+                   'passage_kind': 'acronym_list',
+                   'transformation': 'Acronym heading plus bullet list; exact initials match.'}
 
 
 def extract_pages(data):
@@ -46,7 +112,20 @@ def extract_pages(data):
 
 def chunks_for_pages(pages):
     chunks = []
-    for page in pages:
+    for original in pages:
+        page = {**original, 'text': slide_body(original, pages)}
+        for passage in acronym_passages(page['text']):
+            chunks.append({'page': page['page'], **passage})
+            # Gemini may return one factual claim per letter. Preserve those
+            # source relationships as separate passages, independent of its answer.
+            counts = Counter(passage['acronym'])
+            for letter, item in zip(passage['acronym'], passage['expansion_items']):
+                if counts[letter] == 1:
+                    chunks.append({'page': page['page'], **passage,
+                        'letter': letter,
+                        'model_text': f"The letter {letter} in the acronym {passage['acronym']} represents {item}.",
+                        'passage_kind': 'acronym_letter',
+                        'transformation': 'Letter-to-item relation from the ordered source list; exact initials match.'})
         words = list(re.finditer(r'\S+', page['text']))
         for start in range(0, len(words), 70):
             stop = min(start + 90, len(words))
@@ -84,7 +163,17 @@ def tokens(text):
 
 def topic_words(text):
     text = re.sub(r'\bmulti[ -]modal\b', 'multimodal', text, flags=re.I)
-    return [w[:-1] if w in ('interfaces', 'prototypes', 'systems') else w for w in tokens(text)]
+    # Conservative plural matching for retrieval only. Never edit source text or
+    # the claim sent to the classifier (e.g. counts and agreement stay intact).
+    def singular(word):
+        if len(word) <= 3 or word in ('news', 'series', 'species', 'status', 'virus', 'campus', 'focus', 'corpus', 'census', 'bonus'):
+            return word
+        if word.endswith(('ches', 'shes', 'xes', 'sses', 'zzes')):
+            return word[:-2]
+        if word.endswith('s') and not word.endswith(('ss', 'is', 'ous')):
+            return word[:-1]
+        return word
+    return [singular(w) for w in tokens(text)]
 
 
 def coverage_topic(claim):
@@ -113,14 +202,60 @@ def direct_topic_match(claim, excerpt):
     return any(words[index:index + len(topic)] == topic for index in range(len(words) - len(topic) + 1))
 
 
-def retrieve(chunks, claim, question='', limit=3):
+def normalize_acronym_claim(text):
+    """Canonicalize complete acronym relations without looking at the answer key.
+
+    This grammar is generator-independent. Unrecognized, qualified, compound or
+    incomplete claims stay verbatim rather than losing any assertions.
+    """
+    value = text.strip().rstrip('.').strip()
+    acronym = r'(?P<acronym>[A-Z]{2,8})'
+    letter = r'(?:[Tt]he letter |[Tt]he )?[\"\u201c\u2018\x27]?(?P<letter>[A-Z])[\"\u201d\u2019\x27]?'
+    relation = (r'(?P<relation>stands for|means|represents|denotes|refers to|'
+                r'does not stand for|does not mean|does not represent|'
+                r'doesn\x27t stand for|doesn\x27t mean|doesn\x27t represent)')
+    meaning = r'(?P<meaning>[A-Za-z][A-Za-z -]{0,100})'
+    patterns = [
+        r'In (?:a |an |the )?' + acronym + r'(?: interface| acronym)?,\s*' + letter + r'\s+' + relation + r'\s+' + meaning,
+        letter + r' (?:in|of) (?:the acronym |the )?' + acronym + r'(?: interface)?\s+' + relation + r'\s+' + meaning,
+        acronym + r'[\x27\u2019]s ' + letter + r'\s+' + relation + r'\s+' + meaning,
+        letter + r'\s+' + relation + r'\s+' + meaning + r' in (?:a |an |the )?' + acronym + r'(?: interface| acronym)?',
+    ]
+    for pattern in patterns:
+        match = re.fullmatch(pattern, value)
+        if not match:
+            continue
+        target = match['meaning'].strip()
+        if re.search(r'\b(?:and|or|not|no|never|only|always|sometimes|usually|may|might|must|can|could|is|are|was|were|in|of)\b', target, re.I):
+            return text
+        negative = match['relation'].startswith(('does not', "doesn't"))
+        verb = 'does not represent' if negative else 'represents'
+        return f"The letter {match['letter']} in the acronym {match['acronym']} {verb} {target}."
+    return text
+
+
+def retrieve(chunks, claim, question='', limit=3, index_text=None):
     """Lexical relevance ranks candidates; only the classifier assesses support."""
-    bags = [Counter(topic_words(c['excerpt'])) for c in chunks]
-    query = Counter(topic_words(claim))
+    claim = normalize_acronym_claim(claim)
+    # A whole expansion or a different letter's definition is ambiguous evidence
+    # for a letter-specific claim. When the source has an explicit mapping, keep
+    # that subject as the retrieval anchor, including for incorrect/negated claims.
+    letter_subject = re.match(r'^(?:The )?(?:letter )?([A-Z]) in (?:the acronym )?([A-Z]{2,8})\b', claim.strip())
+    if letter_subject:
+        focused = [c for c in chunks if c.get('passage_kind') == 'acronym_letter'
+                   and c.get('letter') == letter_subject[1] and c.get('acronym') == letter_subject[2]]
+        if focused:
+            chunks = focused
+    # Structured source passages have explicit subjects/relations absent from
+    # the raw bullets. Rank their actual classifier input, retaining raw excerpts.
+    def index_words(text):
+        return topic_words(index_text(text) if index_text is not None else text)
+    bags = [Counter(index_words(c.get('model_text', c['excerpt']))) for c in chunks]
+    query = Counter(index_words(claim))
     topic = coverage_topic(claim)
     anchors = set(topic) - {'interface', 'prototype', 'system', 'topic', 'type', 'user'}
     query.update({term: 3 for term in topic})
-    for term in set(topic_words(question)):
+    for term in set(index_words(question)):
         query[term] += .25
     average = sum(sum(b.values()) for b in bags) / max(len(bags), 1) or 1
     frequencies = Counter(term for bag in bags for term in bag)
@@ -236,6 +371,11 @@ def check_pdf_answer(data, answer, question, verify, request_class, validate_pai
         prepared = [{'statement': c, 'model_statement': c} for c in structured_claims]
         skipped = []
     prepared = [part for claim in prepared for part in split_category_claim(claim)]
+    for claim in prepared:
+        canonical = normalize_acronym_claim(claim['model_statement'])
+        if canonical != claim['model_statement']:
+            claim['model_statement'] = canonical
+            claim['claim_normalization'] = 'Equivalent explicit acronym-letter relation; original statement retained.'
     if len(prepared) > 12:
         raise ValueError('This answer expands to more than 12 claims. Ask a narrower question.')
     for claim in prepared:
@@ -248,7 +388,7 @@ def check_pdf_answer(data, answer, question, verify, request_class, validate_pai
                 continue
             excerpt = candidate['excerpt']
             while True:
-                model_context = normalize_slide_text(excerpt)
+                model_context = normalize_slide_text(candidate.get('model_text', excerpt))
                 model_statement = normalize_slide_text(claim['model_statement'])
                 try:
                     validate_pair(model_context, model_statement)
@@ -256,6 +396,8 @@ def check_pdf_answer(data, answer, question, verify, request_class, validate_pai
                 except Exception as error:
                     if getattr(error, 'status_code', None) != 400:
                         raise
+                    if candidate.get('model_text'):
+                        raise ValueError('A structured passage exceeds the token limit; use a shorter source.') from error
                     if len(excerpt) < 100:
                         raise ValueError('A statement is too long. Split it into shorter sentences.') from error
                     excerpt = excerpt[:len(excerpt) // 2].rsplit(' ', 1)[0]

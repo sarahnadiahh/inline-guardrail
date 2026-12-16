@@ -4,6 +4,8 @@ import base64
 import binascii
 import time
 from pathlib import Path
+from urllib.parse import urlsplit
+import re
 
 import requests
 from fastapi import APIRouter, HTTPException
@@ -12,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from gemini_guardrail import generate_answer, read_local_settings, list_text_models
 from pdf_evidence import check_pdf_answer, extract_pages, MAX_BYTES
+from web_evidence import check_web_answer, select_claim_sources, missing_evidence_terms
 
 ROOT = Path(__file__).resolve().parent
 
@@ -32,6 +35,11 @@ class PDFRequest(BaseModel):
     model: str | None = Field(default=None, pattern=r'^gemini-[A-Za-z0-9._-]+$', max_length=150)
 
 
+class WebRequest(BaseModel):
+    question: str = Field(min_length=1, max_length=1000)
+    model: str | None = Field(default=None, pattern=r'^gemini-[A-Za-z0-9._-]+$', max_length=150)
+
+
 def gemini_settings():
     settings = read_local_settings(ROOT / ".env")
     key = settings.get("GEMINI_API_KEY", os.getenv("GEMINI_API_KEY", "")).strip()
@@ -47,6 +55,100 @@ def create_demo_router(verify, request_class, validate_pair):
     @router.get("/", include_in_schema=False)
     def home():
         return FileResponse(ROOT / "static" / "demo" / "index.html")
+
+    @router.post('/v1/demo/web')
+    def web_demo(request: WebRequest):
+        start = time.perf_counter()
+        question = request.question.strip()
+        if not question:
+            raise HTTPException(400, 'Enter a question to search for.')
+        # Avoid spending provider quota when the local verifier is not ready.
+        validate_pair('Source text.', 'Check.')
+        try:
+            key, default = gemini_settings()
+            model = request.model or default
+            generation_start = time.perf_counter()
+            with requests.Session() as remote:
+                generated = generate_answer(remote, key, model, '', question, web=True)
+            # Cover the answer's distinct claims within the initial source budget,
+            # rather than discarding a useful citation solely because it is fifth.
+            generated = {**generated, 'sources': select_claim_sources(generated.get('sources', []),
+                          [{'terms': missing_evidence_terms(generated['answer'], [])}])}
+            generation_ms = round((time.perf_counter() - generation_start) * 1000, 2)
+            search_queries = list(generated.get('search_queries', []))
+            search_suggestions = [generated.get('search_html', '')]
+            fallback = {'attempted': False}
+            if generated['answer'].strip().rstrip('.') == 'INSUFFICIENT_INFORMATION':
+                result = {'verdict': 'ABSTAIN', 'checks': [], 'sources': [],
+                          'warning': 'Gemini declined to answer. No factual claim was checked.'}
+            else:
+                source_cache = {}
+                result = check_web_answer(generated, question, verify, request_class, validate_pair,
+                                          source_cache=source_cache)
+                # One discovery round for unreadable citations OR a concrete topic
+                # missing from fetched text. The classifier verdict is not the trigger.
+                unreadable = not any(s['status'] == 'retrieved' for s in result['sources'])
+                gaps = result.get('coverage_gaps', [])
+                if unreadable or gaps:
+                    fallback = {'attempted': True, 'reason': 'inaccessible_sources' if unreadable else 'coverage_gaps'}
+                    unavailable = set()
+                    for source in result['sources']:
+                        if source['status'] == 'retrieved':
+                            continue
+                        title = source.get('title', '').strip()
+                        host = urlsplit(source.get('failed_url', source['url'])).hostname
+                        if (not host or host.endswith(('google.com', 'googleusercontent.com'))) and re.fullmatch(r'[A-Za-z0-9.-]+\.[A-Za-z]{2,}', title):
+                            host = title
+                        if host and not host.endswith(('google.com', 'googleusercontent.com')):
+                            unavailable.add(host.removeprefix('www.'))
+                    exclusions = ' '.join('-site:' + host for host in sorted(unavailable))
+                    alternative_question = (
+                        'Find alternative independent, publicly readable sources for this question: ' + question +
+                        ('\nThe original cited pages could not be read. Avoid these sites: ' + ', '.join(sorted(unavailable)) if unreadable else '') +
+                        ('\nFind evidence specifically for these claims and topics: ' +
+                         '; '.join(g['statement'] + ' [missing: ' + ', '.join(g['terms']) + ']' for g in gaps[:4]) if gaps else '') +
+                        '\nUse reliable reporting, institutional or encyclopedic sources on other domains. Search query constraints: ' + exclusions +
+                        '\nThis draft needs verification, not agreement; it is not evidence: ' + generated['answer'])
+                    try:
+                        alternative_start = time.perf_counter()
+                        with requests.Session() as remote:
+                            alternative = generate_answer(remote, key, model, '', alternative_question, web=True)
+                        generation_ms += round((time.perf_counter() - alternative_start) * 1000, 2)
+                        search_queries.extend(alternative.get('search_queries', []))
+                        search_suggestions.append(alternative.get('search_html', ''))
+                        # Keep the original answer unchanged. Only new source URLs
+                        # are taken from the alternative search, never its prose.
+                        primary_sources = []
+                        seen_urls = set()
+                        for source in generated.get('sources', []):
+                            if source['url'] not in seen_urls:
+                                primary_sources.append(source)
+                                seen_urls.add(source['url'])
+                            if len(primary_sources) == 4:
+                                break
+                        added_sources = [{**s, 'search_round': 'alternative'}
+                                         for s in select_claim_sources(alternative.get('sources', []), gaps)]
+                        evidence_request = {**generated, 'sources': primary_sources + added_sources}
+                        result = check_web_answer(evidence_request, question, verify, request_class, validate_pair,
+                                                  source_cache=source_cache, max_sources=8)
+                        fallback['note'] = ('Additional sources were retrieved to check the original draft; earlier sources were retained.'
+                                            if any(s.get('search_round') == 'alternative' and s['status'] == 'retrieved' for s in result['sources']) else
+                                            'The additional search did not provide new readable evidence. The original draft and evidence checks were retained.')
+                    except (RuntimeError, requests.RequestException, OSError, ValueError):
+                        fallback['note'] = 'The additional evidence search was unavailable. The original draft and evidence checks were retained.'
+            return {**result, 'answer': generated['answer'], 'source_kind': 'web',
+                    'gemini_model': model, 'generation_ms': generation_ms,
+                    'search_html': generated.get('search_html', ''),
+                    'search_queries': list(dict.fromkeys(search_queries)),
+                    'search_suggestions': [html for html in search_suggestions if html],
+                    'fallback': fallback,
+                    'total_ms': round((time.perf_counter() - start) * 1000, 2)}
+        except RuntimeError as error:
+            raise HTTPException(502, str(error)) from error
+        except requests.RequestException as error:
+            raise HTTPException(502, 'Could not reach Google Search through Gemini. Try again.') from error
+        except (OSError, ValueError) as error:
+            raise HTTPException(502, 'Could not read Gemini settings or its search response.') from error
 
     @router.post('/v1/demo/text')
     def text_demo(request: DemoRequest):

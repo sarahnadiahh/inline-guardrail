@@ -134,3 +134,48 @@ For local API tests and benchmark.py, also install:
 Training checks additionally need requirements-training.txt. See EXPERIMENTS.md
 for checkpoint scope and research limitations. Local benchmark latency measures
 the verifier API, not Gemini answer-generation time.
+
+
+Google Search demo
+------------------
+Open http://127.0.0.1:8000/?mode=web or select Google Search in the demo.
+Choose a search-capable Gemini model, enter a question, and click Search & verify.
+No reference text or PDF is required. The server uses GEMINI_API_KEY from .env.
+
+Gemini uses Google Search grounding to return its answer and source links. The
+server fetches up to four cited public pages and classifies retrieved passages
+with the local DeBERTa verifier. Results show original source links, fetched
+excerpts, per-claim verdicts, and Google Search suggestions. Search availability
+and quota depend on the selected model/project; API errors are shown explicitly.
+
+An inaccessible source or missing citation produces UNVERIFIED when evidence
+is insufficient, rather than being treated as support. A retrieved citation is
+not by itself a PASS: the source text must be checked. PASS describes model
+support in the retrieved passages, not independent proof of truth.
+
+If no original citation can be read, or a claim introduces a topic missing
+from fetched evidence, the server makes at most one additional
+Google-grounded search for alternative sources. It preserves the original
+draft and checks only fetched source text. It never retries to override a
+classifier BLOCK alone. Discovery is triggered by missing topics or failed
+fetches, not by the desired verdict. This extra search uses API quota. If evidence is still
+unavailable, the result remains UNVERIFIED and shows the source failures.
+
+Web extraction prefers main/article content, preserves inline links as part
+of their sentences, and keeps paragraph boundaries. Hidden/navigation text
+is excluded; declared HTML encodings are respected. Retrieval indexes
+ordinal spellings such as tenth/10th equivalently while the verifier sees
+the original source words. Page metadata is not rewritten into event facts.
+Literal table headings and column headers stay attached to individual rows.
+Directory name/designation spans retain field boundaries. Additional source
+selection uses Google's claim-to-citation associations to cover missing topics;
+those associations guide passage retrieval but are never passed to the
+classifier as source evidence. Visible schema.org Person name/jobTitle fields
+are retained as one record, without mixing fields from different people.
+Labelled paragraphs retain local headings and identity/alias fields with each
+position field. Repeated ambiguous labels are not joined across people.
+For claims with numbers or dates, complete relevant passages are preferred over
+isolated name/number fragments; the classifier still determines support.
+
+API: POST /v1/demo/web with {"question":"Your question", "model":"gemini-3.5-flash-lite"}.
+The model field is optional and defaults to the server's configured model.

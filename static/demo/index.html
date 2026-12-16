@@ -4,20 +4,21 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Inline — Grounded answers, checked.</title>
   <link rel="stylesheet" href="/demo-assets/style.css">
-  <script src="/demo-assets/script.js" defer></script>
+  <script src="/demo-assets/script.js?v=google-search-3" defer></script>
   <script src="/demo-assets/review.js" defer></script>
 </head>
 <body>
   <header class="topbar"><a class="brand" href="/" aria-label="Inline home"><span class="logo">i<span>↗</span></span>inline<span class="brand-light"> / guardrail</span></a><span class="connection" id="connection">Connecting…</span></header>
   <main>
-    <div class="intro"><div><div class="eyebrow">IPADKIDZ / CAPSTONE DEMO</div><h1>A second look.<br><span>Before the answer goes out.</span></h1><p>Provide your context. Ask a question. Check the answer against your source.</p></div><div class="flow"><span>01 <b>Sources</b></span><i>→</i><span>02 <b>Answer</b></span><i>→</i><span>03 <b>Verify</b></span></div></div>
+    <div class="intro"><div><div class="eyebrow">IPADKIDZ / CAPSTONE DEMO</div><h1>A second look.<br><span>Before the answer goes out.</span></h1><p>Choose a source. Ask a question. Check the answer against its evidence.</p></div><div class="flow"><span>01 <b>Sources</b></span><i>→</i><span>02 <b>Answer</b></span><i>→</i><span>03 <b>Verify</b></span></div></div>
     <div class="workspace">
       <section class="input-panel" aria-labelledby="input-title">
         <div class="panel-heading"><h2 id="input-title">Set up your check</h2><span class="small-label">01 / INPUT</span></div>
-        <div class="tabs" role="group" aria-label="Answer source"><button type="button" class="tab active" id="gemini-tab" aria-pressed="true">Reference text</button><button type="button" class="tab" id="pdf-tab" aria-pressed="false">PDF document</button></div>
+        <div class="tabs" role="group" aria-label="Answer source"><button type="button" class="tab active" id="gemini-tab" aria-pressed="true">Reference text</button><button type="button" class="tab" id="pdf-tab" aria-pressed="false">PDF document</button><a class="tab" id="web-tab" href="/?mode=web" role="button" aria-pressed="false" style="text-align:center;text-decoration:none">Google Search</a></div>
         <form id="demo-form">
           <div id="text-group"><label for="reference-text">Reference text</label><textarea id="reference-text" rows="6" maxlength="8000" placeholder="Paste the source material Gemini should use."></textarea><p class="hint">Up to 8,000 characters. Answers are checked only against this reference.</p></div>
-          <label class="offline-toggle"><input id="pdf-local" type="checkbox"> Check my own answer locally - no Gemini quota</label>
+          <label class="offline-toggle" id="local-toggle"><input id="pdf-local" type="checkbox"> Check my own answer locally - no Gemini quota</label>
+          <p class="hint" id="web-note" hidden>Ask a question without uploading a reference. Gemini searches Google; this server retrieves cited pages and checks the answer against their text. If sources cannot be read or miss a claim's topic, it tries one additional search. Search uses your API quota.</p>
           <div id="pdf-group" hidden>
             <label for="pdf-file">Lecture slides PDF</label>
             <input id="pdf-file" type="file" accept="application/pdf,.pdf">
@@ -41,7 +42,7 @@
       </section>
       <section class="result-panel" aria-labelledby="result-title" aria-busy="false" id="result-panel">
         <div class="panel-heading"><h2 id="result-title">The checkpoint</h2><span class="small-label">02 / RESULT</span></div>
-        <div id="empty" class="empty"><div class="checkpoint-icon">✓</div><h3>Every answer deserves a check.</h3><p>Paste reference text or upload a PDF, then ask about it.<br>Inspect the answer and its evidence.</p><div class="legend"><span><i class="dot green"></i>Supported</span><span><i class="dot red"></i>Blocked</span><span><i class="dot amber"></i>Abstained</span></div></div>
+        <div id="empty" class="empty"><div class="checkpoint-icon">✓</div><h3>Every answer deserves a check.</h3><p>Paste reference text, upload a PDF, or search Google.<br>Inspect the answer and its evidence.</p><div class="legend"><span><i class="dot green"></i>Supported</span><span><i class="dot red"></i>Blocked</span><span><i class="dot amber"></i>Abstained</span></div></div>
         <div id="loading" class="empty" role="status" hidden><div class="spinner"></div><h3 id="loading-title">Asking Gemini & checking…</h3><p>Results appear after checking. Local mode uses your CPU; Gemini mode also waits for Google.</p></div>
         <div id="result" hidden aria-live="polite">
           <div class="verdict-row"><span id="verdict" class="badge"></span><span id="result-model" class="small-label"></span></div>
