@@ -1,10 +1,10 @@
 # Context-grounded demo
 
-The presentation demo accepts a PDF or pasted reference text and a question.
+The presentation demo accepts a PDF, pasted reference text, or a web-search question.
 Gemini generates standalone claims using that context; the local verifier checks
 retrieved passages for every claim. The interface returns PASS/BLOCK with excerpts
-and physical page links for PDFs. Google Search is removed from the demo and
-`/v1/demo/web` is no longer registered.
+and physical page links for PDFs. Google Search is available through
+`/v1/demo/web` and the **Google Search** tab.
 
 ## Start
 
@@ -53,6 +53,15 @@ select a Gemini model and click **Generate & verify**. The reference and questio
 are sent to Gemini. `/v1/demo/text` requests structured claims, retrieves up to
 three passages per claim and verifies them individually. Evidence is labelled
 Reference text; no fictional PDF page numbers or source URLs are displayed.
+
+## Google Search
+
+Select **Google Search**, enter a question, and generate an answer using a
+search-capable Gemini model. The server fetches cited public pages and checks
+claims against their text. Provider citation labels alone are not verification.
+Unavailable or missing evidence can produce an unverified result. Search access
+and quota depend on the configured Google account/model; API keys stay on the
+server. Local manual PDF/reference checks do not use this route.
 
 ## PDF
 

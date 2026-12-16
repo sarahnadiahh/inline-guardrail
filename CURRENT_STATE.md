@@ -9,19 +9,28 @@ documented artifact directories; those directories are not supplied by Git.
 
 ## Demo
 
-The current selected checkpoint is `training_runs/deberta_voice_run1/model`.
+The default/native checkpoint is `training_runs/deberta_voice_run1/model`.
 Its verified variable-length ONNX FP32 export is
 `training_runs/deberta_voice_run1/optimized/deberta_fp32.onnx`, with tokenizer and
 `verification.json` alongside it. Run `start_deberta_optimized_demo.ps1` once these
 local artifacts exist. INT8 was tested and rejected because of accuracy loss.
-The application default remains `nli-fast`; the launcher selects optimized
-fine-tuned DeBERTa explicitly.
+The API requires the tokenizer and ONNX paths configured by its launcher.
+
+The local Docker demo can instead use the experimental retained ANLI candidate:
+`start_candidate_demo.ps1` applies `docker-compose.candidate.yml`, mounting
+`training_runs/deberta_anli_replay_retained_run1/optimized` read-only. Its export
+must pass `verification.json` checks first. `restore_default_demo.ps1` returns
+Docker to the default checkpoint. The candidate improved the reviewed 48-pair
+lecture comparison from 36/48 to 41/48 but introduced three false PASSs and
+reduced ANLI BLOCK recall. This is an experimental local activation, not approval
+under the original primary selection rule. Earlier latency benchmarks describe
+the default checkpoint. Model artifacts remain local and are not supplied by Git.
 
 Copy `.env.example` to `.env` and supply your own Gemini settings for generation.
 Never commit `.env` or API credentials. Manual PDF checks do not call Gemini.
 Google Search access has separate tier/quota requirements from text generation.
 
-## Current training pilot
+## Earlier lecture training pilot
 
 `prepare_lecture_domain_mix.py` prepares an audited local mixture, extending the
 training-only teacher cache. It requires reviewed Haptics and Ideation CSV/data

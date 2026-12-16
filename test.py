@@ -87,20 +87,12 @@ try:
 
     response.raise_for_status()
 
-<<<<<<< HEAD
-except session.exceptions.ConnectionError:
-=======
 except requests.exceptions.ConnectionError:
->>>>>>> 57d34f5 (Add Dockerized ONNX guardrail implementation)
     print("ERROR: Cannot connect to the guardrail server.")
     print("Make sure Uvicorn is running on port 8000.")
     exit(1)
 
-<<<<<<< HEAD
-except session.exceptions.RequestException as error:
-=======
 except requests.exceptions.RequestException as error:
->>>>>>> 57d34f5 (Add Dockerized ONNX guardrail implementation)
     print(f"ERROR: {error}")
     exit(1)
 
@@ -124,7 +116,7 @@ for i in range(WARMUP_REQUESTS):
             f"{latency:.2f} ms"
         )
 
-    except session.exceptions.RequestException as error:
+    except requests.exceptions.RequestException as error:
         print(f"Warm-up failed: {error}")
         exit(1)
 
@@ -146,7 +138,7 @@ for i in range(BENCHMARK_REQUESTS):
     try:
         result, client_latency = send_request()
 
-    except session.exceptions.RequestException as error:
+    except requests.exceptions.RequestException as error:
         print(f"Request {i + 1} failed: {error}")
         continue
 
@@ -222,8 +214,4 @@ print("=" * 70)
 
 print(f"Verdict    : {latest_result.get('verdict')}")
 print(f"Confidence : {latest_result.get('confidence')}")
-<<<<<<< HEAD
 print(f"Server time: {latest_result.get('latency_ms')} ms")
-=======
-print(f"Server time: {latest_result.get('latency_ms')} ms")
->>>>>>> 57d34f5 (Add Dockerized ONNX guardrail implementation)

@@ -6,6 +6,7 @@
 !demo_routes.py
 !gemini_guardrail.py
 !pdf_evidence.py
+!web_evidence.py
 !static/
 !static/demo/
 !static/demo/**
