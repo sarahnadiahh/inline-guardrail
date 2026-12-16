@@ -7,7 +7,7 @@ from html.parser import HTMLParser
 from urllib.parse import urlsplit, urljoin
 
 import requests
-from pdf_evidence import chunks_for_pages, retrieve, split_statements, normalize_slide_text, normalize_acronym_claim, topic_words
+from pdf_evidence import chunks_for_pages, retrieve, normalize_slide_text, normalize_acronym_claim, topic_words
 
 
 def public_url(url):
@@ -178,6 +178,32 @@ class TextExtractor(HTMLParser):
         return passages
 
     @property
+    def list_passages(self):
+        """Keep a leaf list item with its literal article/section headings."""
+        passages, headings = [], {}
+        def visit(node):
+            if isinstance(node, str) or self._hidden(node) or len(passages) >= 200:
+                return
+            if node['tag'] in ('h1', 'h2', 'h3', 'h4'):
+                level = int(node['tag'][1])
+                for old in list(headings):
+                    if old >= level:
+                        del headings[old]
+                headings[level] = ' '.join(self._render(node, True).split())
+            if node['tag'] == 'li' and not any(
+                    isinstance(c, dict) and c['tag'] in ('ul', 'ol') for c in node['children']):
+                value = ' '.join(self._render(node, True).split())
+                spans = [headings[k] for k in sorted(headings)] + [value]
+                if headings and value and 3 <= len(' '.join(spans).split()) <= 160:
+                    passages.append({'excerpt': '\n'.join(spans), 'source_spans': spans,
+                        'passage_kind': 'web_list_item',
+                        'transformation': 'Literal article and section headings retained with one list item.'})
+            for child in node['children']:
+                visit(child)
+        visit(self._content_root())
+        return passages
+
+    @property
     def person_passages(self):
         """Keep visible schema.org Person name/jobTitle fields in the same scope."""
         passages = []
@@ -299,12 +325,96 @@ def normalize_number_terms(text):
                   else re.sub(r'(?:st|nd|rd|th)$', '', m[0], flags=re.I), text, flags=re.I)
 
 
+def prepare_web_claims(answer, chunks):
+    """Protect source-listed titles and distribute only explicit dated lists."""
+    protected = set()
+    for match in re.finditer(r'\b(?:Mr|Mrs|Ms|Dr|Prof|Sr|Jr)\.', answer):
+        protected.add(match.end() - 1)
+    # A title before a year is taken from fetched source text, never invented
+    # from the question. Only punctuation inside that exact title is protected.
+    titles = set()
+    for chunk in chunks:
+        for match in re.finditer(r'(?m)^\s*(?:[-*\u2022]\s*)?([^\n]{2,180}?)\s*\((?:19|20)\d{2}(?:[,)]|[\u2013-])', chunk['excerpt']):
+            title = match[1].strip()
+            if len(title.split()) <= 24:
+                titles.add(title)
+    for title in titles:
+        for match in re.finditer(re.escape(title), answer):
+            protected.update(match.start() + i for i, c in enumerate(title) if c in '.!?')
+    sentences, start = [], 0
+    for boundary in re.finditer(r'\n+|(?<=[.!?])\s+(?=[A-Z])', answer):
+        if '\n' not in boundary[0] and boundary.start() - 1 in protected:
+            continue
+        sentences.append(answer[start:boundary.start()])
+        start = boundary.end()
+    sentences.append(answer[start:])
+    prepared = []
+    for sentence in sentences:
+        sentence = re.sub(r'^\s*(?:[-*\u2022\u2013\u2014]\s*|\d+[.)]\s+)', '', sentence).strip()
+        if not sentence:
+            continue
+        # Require a complete positive appearance predicate and an exhaustive
+        # sequence of title (year) items. Do not distribute negation, counts,
+        # exclusivity or ambiguous conjunctions into independent assertions.
+        match = re.fullmatch(r'(.+?\b(?:appeared|starred)\s+in\s+(?:(?:guest or supporting|guest|supporting|main)\s+(?:television\s+)?roles\s+in\s+)?)(.+)', sentence.rstrip('.'))
+        items = []
+        if (match and not re.search(r'\b(?:not|never|only|exactly|neither|either|no)\b|\d', match[1], re.I)
+                and not re.match(r'(?:not|only|exactly|neither|either|no)\b', match[2], re.I)):
+            tail = match[2]
+            item_pattern = r'([^()\n]+?\((?:19|20)\d{2}\))'
+            while tail:
+                item = re.match(item_pattern, tail)
+                if not item:
+                    items = []; break
+                items.append(item[1].strip())
+                tail = tail[item.end():]
+                if tail:
+                    separator = re.match(r'(?:,\s*(?:and\s+)?|\s+and\s+)', tail)
+                    if not separator:
+                        items = []; break
+                    tail = tail[separator.end():]
+                    if not tail:
+                        items = []; break
+        if len(items) >= 2:
+            prepared.extend({'statement': match[1] + item + '.', 'original_statement': sentence,
+                             'claim_normalization': 'Shared appearance predicate retained for each dated title.'}
+                            for item in items)
+        else:
+            prepared.append({'statement': sentence})
+    if not prepared or len(prepared) > 24:
+        raise ValueError('Need 1–24 web claims after list expansion.')
+    return prepared
+
+
 def _rank_web_passages(chunks, statement, question, limit=3):
-    """Prefer a claim's actual numeric detail over repeated generic profile text."""
+    """Rank full-claim coverage before captions that only name the subject."""
     normalized = normalize_number_terms(statement)
     numbers = set(re.findall(r'\b\d+(?:\.\d+)?\b', normalized))
-    candidates = retrieve(chunks, statement, question, limit=12 if numbers else limit,
+    # PDF retrieval prioritizes heading/topic matches. On the web, repeated
+    # captions can consume that shortlist before the actual relation is seen.
+    # Score all available chunks before applying the web evidence budget.
+    candidates = retrieve(chunks, statement, question, limit=len(chunks),
                           index_text=normalize_number_terms)
+    terms = set(topic_words(normalized)) - GAP_STOP
+    def coverage(candidate):
+        value = normalize_number_terms(candidate.get('model_text', candidate['excerpt']))
+        return len(terms.intersection(topic_words(value)))
+    work = re.fullmatch(r'.+?\b(?:appeared|starred)\s+in\s+(?:(?:guest or supporting|guest|supporting|main)\s+(?:television\s+)?roles\s+in\s+)?(.+?)\s*\((?:19|20)\d{2}\)\.?', statement)
+    if work:
+        # Match the complete title before a source year, so a special/behind-
+        # the-scenes production cannot displace the series with the same name.
+        # The year itself is deliberately NOT matched: wrong-year claims must
+        # still retrieve the real entry so NLI can reject the mismatch.
+        title = re.compile(r'(?<!\w)' + re.escape(work[1].strip()) + r'\s*\((?:19|20)\d{2}', re.I)
+        scoped = [c for c in candidates if c.get('passage_kind') == 'web_list_item'
+                  and title.search(c.get('source_spans', [''])[-1])]
+        if scoped:
+            # Avoid borrowing a neighbouring production's role or year from
+            # a broad paragraph when an exact, independently scoped row exists.
+            candidates = scoped
+        candidates.sort(key=lambda c: (bool(title.search(c['excerpt'])),
+                        c.get('passage_kind') == 'web_list_item', coverage(c), c['retrieval_score']), reverse=True)
+        return candidates[:limit]
     if numbers:
         subject = set(topic_words(normalized)) - numbers
         def detail_score(candidate):
@@ -317,6 +427,10 @@ def _rank_web_passages(chunks, statement, question, limit=3):
                 return 2
             return 1 if len(candidate['excerpt'].split()) >= 8 else 0
         candidates.sort(key=lambda c: (detail_score(c), context_score(c), c['direct_topic_match'], c['retrieval_score']), reverse=True)
+    else:
+        # Relevance is not support: negated or contradictory passages remain
+        # eligible and are judged by the same NLI verifier.
+        candidates.sort(key=lambda c: (coverage(c), c['retrieval_score']), reverse=True)
     return candidates[:limit]
 
 
@@ -370,15 +484,17 @@ def fetch_source(url):
                 table_passages = []
                 person_passages = []
                 labelled_passages = []
+                list_passages = []
                 if 'html' in content_type:
                     parser = TextExtractor(); parser.feed(text); text = '\n'.join(parser.parts)
                     table_passages = parser.table_passages
                     person_passages = parser.person_passages
                     labelled_passages = parser.labelled_passages
+                    list_passages = parser.list_passages
                 if len(text.strip()) < 60:
                     raise ValueError('Not enough readable text on this source.')
                 return {'url': url, 'text': text[:100_000], 'table_passages': table_passages,
-                        'structured_passages': table_passages + person_passages + labelled_passages}
+                        'structured_passages': table_passages + person_passages + labelled_passages + list_passages}
     raise ValueError('Too many source redirects.')
 
 
@@ -465,11 +581,12 @@ def check_web_answer(generated, question, verify, request_class, validate_pair, 
         text = re.sub(r'\[([^\]]+)\]\(https?://[^\s)]+\)', r'\1', generated['answer'])
         text = re.sub(r'\[\d+(?:\s*,\s*\d+)*\]', '', text)
         text = text.replace('**', '')
-        statements = split_statements(text)
+        statements = prepare_web_claims(text, chunks)
     except ValueError:
         return {'verdict': 'UNVERIFIED', 'checks': [], 'sources': sources,
                 'warning': 'Answer has too many statements to check. Ask a narrower question.'}
-    for statement in statements:
+    for claim in statements:
+        statement = claim['statement']
         model_statement = normalize_acronym_claim(normalize_slide_text(statement))
         evidence = []
         candidates = retrieve_web_passages(chunks, statement, question)
@@ -492,7 +609,7 @@ def check_web_answer(generated, question, verify, request_class, validate_pair, 
         evidence.sort(key=lambda e: (e['verdict'] == 'PASS', e.get('direct_topic_match', False),
                                       e.get('retrieval_score', 0), e['pass_probability']), reverse=True)
         verdict = 'PASS' if any(e['verdict'] == 'PASS' for e in evidence) else ('BLOCK' if evidence else 'UNVERIFIED')
-        checks.append({'statement': statement, 'model_statement': model_statement,
+        checks.append({**claim, 'statement': statement, 'model_statement': model_statement,
                        'verdict': verdict, 'evidence': evidence,
                        'missing_evidence_terms': missing_evidence_terms(statement, chunks)})
     verdict = 'BLOCK' if any(c['verdict'] == 'BLOCK' for c in checks) else ('UNVERIFIED' if not checks or any(c['verdict'] == 'UNVERIFIED' for c in checks) else 'PASS')

@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import Mock, patch
 from pydantic import BaseModel
-from web_evidence import TextExtractor, decode_source, web_passages, normalize_number_terms, check_web_answer, retrieve_web_passages
+from web_evidence import TextExtractor, decode_source, web_passages, normalize_number_terms, check_web_answer, retrieve_web_passages, prepare_web_claims
 from pdf_evidence import retrieve
 
 
@@ -17,6 +17,71 @@ class Pair(BaseModel):
 
 
 class WebExtractionTests(unittest.TestCase):
+    def test_source_title_punctuation_and_dated_appearances(self):
+        answer = ('Pond Naravit appeared in guest or supporting television roles in '
+                  'The Gifted: Graduation (2020), Oops! Mr. Superstar Hit on Me (2022), '
+                  'Dirty Laundry (2023), and Loneliness Society (2023). '
+                  'Pond Naravit starred in main television roles in Fish upon the Sky (2021) '
+                  'and Me and Thee (2025).')
+        chunks = [{'excerpt': 'Oops! Mr. Superstar Hit on Me (2022, Unnamed Actor, Guest Role, Ep. 12)'}]
+        claims = prepare_web_claims(answer, chunks)
+        self.assertEqual(len(claims), 6)
+        self.assertEqual(claims[1]['statement'], 'Pond Naravit appeared in guest or supporting television roles in Oops! Mr. Superstar Hit on Me (2022).')
+        self.assertIn('Me and Thee (2025)', claims[-1]['statement'])
+        self.assertTrue(all(c['original_statement'] for c in claims))
+        self.assertFalse(any(c['statement'] == 'Mr.' for c in claims))
+
+    def test_do_not_distribute_negation_counts_exclusivity_or_alternatives(self):
+        for answer in ['Alex never starred in Alpha (2020) and Beta (2021).',
+                       'Alex starred in only Alpha (2020) and Beta (2021).',
+                       'Alex starred in exactly two works: Alpha (2020) and Beta (2021).',
+                       'Alex starred in Alpha (2020) or Beta (2021).']:
+            self.assertEqual(len(prepare_web_claims(answer, [])), 1, answer)
+
+    def test_normal_sentence_boundaries_and_web_budget(self):
+        claims = prepare_web_claims('Dr. Alex Lee directs the group. Alex Lee was born in 1990.', [])
+        self.assertEqual(len(claims), 2)
+        self.assertTrue(claims[0]['statement'].startswith('Dr. Alex'))
+        with self.assertRaises(ValueError):
+            prepare_web_claims('\n'.join('Alex is a director.' for _ in range(25)), [])
+
+    def test_literal_list_heading_context_does_not_merge_people(self):
+        parser = TextExtractor()
+        parser.feed('<article><h1>Alex Biography</h1><h2>Filmography</h2><h3>TV Series</h3>'
+                    '<ul><li>Alpha (2020, Guest Role)</li><li>Beta (2021, Main Role)</li></ul>'
+                    '<h1>Sam Biography</h1><h2>Filmography</h2><ul><li>Gamma (2022)</li></ul></article>')
+        rows = parser.list_passages
+        self.assertEqual(rows[0]['source_spans'], ['Alex Biography', 'Filmography', 'TV Series', 'Alpha (2020, Guest Role)'])
+        self.assertNotIn('Alex Biography', rows[-1]['excerpt'])
+        self.assertNotIn('Beta', rows[0]['excerpt'])
+
+    def test_exact_series_entry_precedes_specials_even_for_wrong_year_claim(self):
+        row = {'excerpt': 'Alex Biography\nFilmography\nLoneliness Society (2023, Support Role)',
+               'source_spans': ['Alex Biography', 'Filmography', 'Loneliness Society (2023, Support Role)'],
+               'passage_kind': 'web_list_item'}
+        chunks = [{'excerpt': 'Alex starred in Loneliness Society Special (2023, Main Role).'} for _ in range(15)] + [row]
+        for year in (2023, 2099):
+            claim = f'Alex appeared in supporting television roles in Loneliness Society ({year}).'
+            self.assertEqual(retrieve_web_passages(chunks, claim, '')[0]['excerpt'], row['excerpt'])
+            self.assertEqual(len(retrieve_web_passages(chunks, claim, '')), 1)
+
+    def test_member_role_paragraph_is_not_crowded_out_by_captions(self):
+        caption = 'Silica Gel in 2022 From left to right: Geon-jay, Chunchu, Han-joo, Choi Woong-hee'
+        role = ('Silica Gel is a South Korean band. The band comprises Kim Han-joo '
+                '(vocalist), Kim Geon-jay (drummer), and Choi Woong-hee (bassist).')
+        chunks = [{'excerpt': caption + ' ' + str(i)} for i in range(15)]
+        chunks.append({'excerpt': role})
+        selected = retrieve_web_passages(chunks, 'Choi Woong-hee is the bassist for Silica Gel.', '')
+        self.assertEqual(selected[0]['excerpt'], role)
+        self.assertLessEqual(len(selected), 3)
+
+    def test_relation_ranking_does_not_exclude_negated_evidence(self):
+        negative = 'Alex Lee is not the bassist for Example Band.'
+        chunks = [{'excerpt': 'Example Band photo: Alex Lee and other members.'} for _ in range(15)]
+        chunks.append({'excerpt': negative})
+        selected = retrieve_web_passages(chunks, 'Alex Lee is the bassist for Example Band.', '')
+        self.assertEqual(selected[0]['excerpt'], negative)
+
     def test_labelled_profile_keeps_alias_and_position_with_same_name(self):
         parser=TextExtractor();parser.feed('<article><h1>Group member profiles</h1><p><strong>AL</strong><br>'
             'Stage Name: AL<br>Birth Name: Alex Lee<br>Position(s): Leader, Vocalist<br>Birthday: June 1</p></article>')
