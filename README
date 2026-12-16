@@ -1,12 +1,39 @@
 # Inline Guardrail Microservice
 
 Source-grounded PASS/BLOCK verification for reference text and text-based lecture
-PDFs. The demo can generate an answer with Gemini or check an answer locally.
-The current deployed checkpoint is the verified DeBERTa ONNX FP32 export in
-training_runs/deberta_voice_run1/optimized. Experimental training runs do not
-automatically replace it.
+PDFs, plus Google Search evidence checking. The demo can generate an answer with
+Gemini or check an answer locally. The latest presentation demo uses the retained
+ANLI candidate's verified ONNX FP32 export. The earlier voice checkpoint remains
+available through the native launcher and base Docker configuration.
 
-## Model files required
+## Latest presentation demo (Docker)
+
+Start Docker Desktop. With the existing virtual environment and verified model
+artifacts available, run these commands from the project folder:
+
+```powershell
+docker compose build guardrail-api
+.\start_candidate_demo.ps1
+```
+
+Open http://localhost:8000/ after startup. `/health` must report
+`onnx_path=/app/candidate-model/deberta_fp32.onnx` and `pass_threshold=0.5`.
+Rebuild after pulling code updates; the candidate launcher uses the built image.
+
+The candidate artifacts belong in
+`training_runs/deberta_anli_replay_retained_run1/optimized/`: `deberta_fp32.onnx`,
+`tokenizer.json`, `tokenizer_config.json`, and `verification.json`. The base image
+also requires the earlier voice artifacts listed below. Neither checkpoint is
+included in Git. Obtain the verified exports from the project owner; do not
+rename unrelated weights. See DEMO.md for export and rollback instructions.
+
+This candidate is experimental: it improved the reviewed lecture-pair result but
+introduced false PASS decisions and did not meet the original ANLI selection
+rule. The latest web workflow preserves source-listed title punctuation and
+checks dated appearance lists as separate claims. Model errors, including
+incorrect-year acceptance, remain possible.
+
+## Earlier checkpoint files (base image and native launcher)
 
 Model weights and training_runs are excluded from Git. A fresh GitHub clone alone
 cannot start this demo. Obtain the verified export from the project owner and
@@ -20,7 +47,7 @@ place these files in training_runs/deberta_voice_run1/optimized/:
 Do not rename a different checkpoint to these filenames. No retraining is needed
 to run the existing demo.
 
-## Start locally on Windows (existing project setup)
+## Earlier checkpoint: start natively on Windows
 
 Open PowerShell in the inline-guardrail folder. If the existing venv and model
 files are already present, run:
@@ -54,7 +81,7 @@ that PowerShell process; it does not change your machine's saved execution polic
 powershell -NoProfile -ExecutionPolicy Bypass -File .\start_deberta_optimized_demo.ps1
 ```
 
-## Start with Docker instead
+## Earlier checkpoint: base Docker configuration
 
 Use this instead of running the local server on the same port. Start Docker
 Desktop and wait until its Linux engine is ready. From the project folder:
@@ -86,10 +113,11 @@ Git and the Docker image. GEMINI_MODEL may optionally specify an available model
 the demo's Refresh models control lists models returned for your key. Access,
 quotas and provider availability can vary.
 
-For Docker, .env settings are passed at container creation. After changing them:
+For the latest Docker demo, .env settings are passed at container creation.
+After changing them, retain the candidate override when recreating the container:
 
 ```powershell
-docker compose up -d --force-recreate guardrail-api
+docker compose -f docker-compose.yml -f docker-compose.candidate.yml up -d --no-build --force-recreate guardrail-api
 ```
 
 For a demo without Gemini, select `Check my own answer locally` and provide your

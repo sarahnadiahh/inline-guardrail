@@ -8,15 +8,19 @@ and physical page links for PDFs. Google Search is available through
 
 ## Start
 
-With the verified local artifacts available, run:
+The latest presentation demo uses Docker and the verified retained ANLI candidate.
+With Docker Desktop running and the local artifacts available, run:
 
 ```powershell
-.\start_deberta_optimized_demo.ps1
+docker compose build guardrail-api
+.\start_candidate_demo.ps1
 ```
 
-Open http://127.0.0.1:8000/. The launcher still selects the earlier verified
-ONNX export, not the newly trained lecture-domain candidate. Check
-CURRENT_STATE.md for artifact requirements; weights are not included in Git.
+Open http://127.0.0.1:8000/. Confirm `/health` reports
+`/app/candidate-model/deberta_fp32.onnx`. Rebuild after pulling code updates.
+The native `start_deberta_optimized_demo.ps1` launcher selects the earlier voice
+checkpoint. Check CURRENT_STATE.md for artifact requirements; weights are not
+included in Git.
 
 ## Experimental ANLI candidate (local Docker)
 
@@ -44,7 +48,7 @@ test, with three false PASS and four false BLOCK decisions. It also reduced
 ANLI BLOCK recall, so this local demo activation does not mean it passed the
 original primary selection rule or is ready for production. Earlier PDF-workflow
 and Docker latency benchmarks describe the previous checkpoint, not this one.
-The native launcher above still selects the earlier checkpoint.
+The native launcher still selects the earlier checkpoint.
 
 ## Reference text
 

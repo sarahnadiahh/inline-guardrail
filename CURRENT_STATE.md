@@ -16,7 +16,7 @@ Its verified variable-length ONNX FP32 export is
 local artifacts exist. INT8 was tested and rejected because of accuracy loss.
 The API requires the tokenizer and ONNX paths configured by its launcher.
 
-The local Docker demo can instead use the experimental retained ANLI candidate:
+The latest local presentation demo uses the experimental retained ANLI candidate:
 `start_candidate_demo.ps1` applies `docker-compose.candidate.yml`, mounting
 `training_runs/deberta_anli_replay_retained_run1/optimized` read-only. Its export
 must pass `verification.json` checks first. `restore_default_demo.ps1` returns
@@ -25,6 +25,10 @@ lecture comparison from 36/48 to 41/48 but introduced three false PASSs and
 reduced ANLI BLOCK recall. This is an experimental local activation, not approval
 under the original primary selection rule. Earlier latency benchmarks describe
 the default checkpoint. Model artifacts remain local and are not supplied by Git.
+Run `docker compose build guardrail-api` after pulling code updates before the
+candidate launcher, which reuses the built image. The Google Search workflow
+preserves source-listed title punctuation and distributes dated appearance lists
+into individual claims. Incorrect-year acceptance remains a known model weakness.
 
 Copy `.env.example` to `.env` and supply your own Gemini settings for generation.
 Never commit `.env` or API credentials. Manual PDF checks do not call Gemini.
