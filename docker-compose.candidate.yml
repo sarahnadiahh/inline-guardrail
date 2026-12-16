@@ -1,0 +1,8 @@
+# Local experimental override; retain the default compose file for rollback.
+services:
+  guardrail-api:
+    environment:
+      - MODEL_DIR=/app/candidate-model
+      - ONNX_PATH=/app/candidate-model/deberta_fp32.onnx
+    volumes:
+      - ./training_runs/deberta_anli_replay_retained_run1/optimized:/app/candidate-model:ro

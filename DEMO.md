@@ -18,6 +18,34 @@ Open http://127.0.0.1:8000/. The launcher still selects the earlier verified
 ONNX export, not the newly trained lecture-domain candidate. Check
 CURRENT_STATE.md for artifact requirements; weights are not included in Git.
 
+## Experimental ANLI candidate (local Docker)
+
+The experimental candidate can be served on the same local port using a
+read-only model mount. Export verification must exist first:
+
+```powershell
+.\venv\Scripts\python.exe export_retained_demo_candidate.py
+.\start_candidate_demo.ps1
+```
+
+Run the exporter only once; it preserves completed exports. If the verified
+artifact is already present, run just `start_candidate_demo.ps1`.
+Open http://127.0.0.1:8000/ and refresh. `/health` identifies the candidate as
+`/app/candidate-model/deberta_fp32.onnx`. The threshold remains 0.50.
+
+Return to the earlier Docker checkpoint with:
+
+```powershell
+.\restore_default_demo.ps1
+```
+
+The experimental classifier scored 41/48 on the reviewed two-document lecture
+test, with three false PASS and four false BLOCK decisions. It also reduced
+ANLI BLOCK recall, so this local demo activation does not mean it passed the
+original primary selection rule or is ready for production. Earlier PDF-workflow
+and Docker latency benchmarks describe the previous checkpoint, not this one.
+The native launcher above still selects the earlier checkpoint.
+
 ## Reference text
 
 Select **Reference text**, paste up to 8,000 characters, enter a question,
