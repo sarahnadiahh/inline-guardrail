@@ -48,6 +48,9 @@ def text_passages(text, max_words=180):
             seen.add(identity)
             passage = {'excerpt': excerpt, 'passage_kind': kind,
                        'source_start': start, 'source_end': end}
+            if active_heading:
+                passage.update(source_heading=active_heading['text'],
+                               heading_start=active_heading['start'], heading_end=active_heading['end'])
             if active_heading and start >= active_heading['end']:
                 model_text = active_heading['text'] + '\n' + excerpt
                 if len(model_text.split()) <= max_words:

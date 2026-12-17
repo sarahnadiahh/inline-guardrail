@@ -7,6 +7,16 @@ from web_evidence import TextExtractor, web_passages, retrieve_web_passages, mis
 
 
 class GeneralPassageTests(unittest.TestCase):
+    def test_fallback_web_paragraph_keeps_containing_edition_heading(self):
+        text = 'HARBOR 1964 World Games\nThe games were held in Harbor during October 1964.'
+        paragraphs = [c for c in web_passages(text) if c.get('passage_kind') == 'web_paragraph'
+                      and c['excerpt'].startswith('The games')]
+        self.assertTrue(paragraphs)
+        for c in paragraphs:
+            self.assertEqual(c['source_heading'], 'HARBOR 1964 World Games')
+            self.assertIn(c['excerpt'], text)
+            self.assertEqual(text[c['heading_start']:c['heading_end']], c['source_heading'])
+
     def test_bullet_prefixed_sentences_split_without_losing_qualifiers(self):
         text = '\u2022A sensor measures pressure.\n\ufffdIt does not measure temperature.\n\u2022The display reports readings.'
         parts = [text[a:b] for a, b in sentence_spans(text)]

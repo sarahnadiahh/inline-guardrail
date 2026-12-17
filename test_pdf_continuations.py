@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import Mock, patch
 from fastapi import HTTPException
 from pydantic import BaseModel
-from pdf_evidence import adjacent_page_passages, check_pdf_answer
+from pdf_evidence import adjacent_page_passages, check_pdf_answer, retrieve
 
 
 class Pair(BaseModel):
@@ -11,6 +11,33 @@ class Pair(BaseModel):
 
 
 class ContinuationTests(unittest.TestCase):
+    def test_explicit_function_call_joins_adjacent_caller_and_callee(self):
+        pages = [{'page': 1, 'text': 'receive_packet()\nValidate the header. At last, finish_packet()is called.'},
+                 {'page': 2, 'text': 'finish_packet()\nFind the destination in the route table.'}]
+        bundle = next(adjacent_page_passages(pages))
+        self.assertEqual(bundle['pages'], [1, 2])
+        self.assertEqual(bundle['source_call_edge'], ['receive_packet()', 'finish_packet()'])
+        self.assertEqual(bundle['required_functions'], ['finish_packet()', 'receive_packet()'])
+        for source in bundle['source_passages']:
+            self.assertEqual(source['excerpt'], pages[source['page'] - 1]['text'])
+        claim = 'receive_packet() validates the header and calls finish_packet() to find the destination.'
+        self.assertEqual(len(retrieve([bundle], claim)), 1)
+        self.assertEqual(retrieve([bundle], 'finish_packet() calls receive_packet() to find the destination.'), [])
+        self.assertEqual(retrieve([bundle], 'receive_packet() calls forward_packet() to find the destination.'), [])
+
+    def test_function_mention_without_call_does_not_join_different_headings(self):
+        pages = [{'page': 1, 'text': 'receive_packet()\nCompare with finish_packet() in the documentation.'},
+                 {'page': 2, 'text': 'finish_packet()\nFind the destination in the route table.'}]
+        self.assertEqual(list(adjacent_page_passages(pages)), [])
+
+    def test_explicit_call_still_requires_adjacent_pages_and_budget(self):
+        pages = [{'page': 1, 'text': 'receive_packet()\nCalls finish_packet().' + ' Many source words.' * 100},
+                 {'page': 2, 'text': 'finish_packet()\nFind the destination.'}]
+        self.assertEqual(list(adjacent_page_passages(pages)), [])
+        pages[0]['text'] = 'receive_packet()\nCalls finish_packet().'
+        pages[1]['page'] = 3
+        self.assertEqual(list(adjacent_page_passages(pages)), [])
+
     def test_adjacent_topic_pages_keep_both_citations_and_source_text(self):
         pages = [{'page': 1, 'text': 'Course Lecture 1\nLaboratory equipment\nThe device has no moving parts.'},
                  {'page': 2, 'text': 'Course Lecture 2\nLaboratory equipment\nThe device consumes less power.'},

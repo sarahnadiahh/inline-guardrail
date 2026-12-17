@@ -111,6 +111,8 @@ def create_demo_router(verify, request_class, validate_pair):
                         'Find pages that explicitly state those details, including contrary evidence. '
                         'A page mentioning the same subject or event is insufficient by itself. '
                         'Distinguish event dates from publication dates and venue opening dates. ' +
+                        '\nThese exact pages were already inspected; find different pages rather than returning them again: ' +
+                        ', '.join(s['url'] for s in result['sources']) +
                         '\nUse reliable reporting, institutional or encyclopedic sources on other domains. Search query constraints: ' + exclusions +
                         '\nThis draft needs verification, not agreement; it is not evidence: ' + generated['answer'])
                     try:
@@ -130,8 +132,12 @@ def create_demo_router(verify, request_class, validate_pair):
                                 seen_urls.add(source['url'])
                             if len(primary_sources) == 4:
                                 break
+                        # Remove already inspected URLs before applying the new
+                        # source budget. Repeated citations must not crowd out
+                        # a useful fifth result from the discovery response.
+                        new_sources = [s for s in alternative.get('sources', []) if s['url'] not in seen_urls]
                         added_sources = [{**s, 'search_round': 'alternative'}
-                                         for s in select_claim_sources(alternative.get('sources', []), gaps)]
+                                         for s in select_claim_sources(new_sources, gaps)]
                         evidence_request = {**generated, 'sources': primary_sources + added_sources}
                         result = check_web_answer(evidence_request, question, verify, request_class, validate_pair,
                                                   source_cache=source_cache, max_sources=8)

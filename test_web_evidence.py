@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from pydantic import BaseModel
 from demo_routes import create_demo_router
 from gemini_guardrail import generate_answer
-from web_evidence import check_web_answer, public_url, TextExtractor, select_claim_sources, _rank_web_passages, claim_ordered_table_context
+from web_evidence import check_web_answer, public_url, TextExtractor, select_claim_sources, _rank_web_passages, claim_ordered_table_context, prepare_web_claims, explicit_clause_parts, edition_relevance_gaps
 
 
 class Pair(BaseModel):
@@ -16,6 +16,140 @@ class Pair(BaseModel):
 
 
 class WebTests(unittest.TestCase):
+    def test_document_title_is_read_from_source_html(self):
+        parser = TextExtractor()
+        parser.feed('<html><head><title>HARBOR 1964 World Games | Archive</title></head><body><main><p>History text.</p></main></body></html>')
+        self.assertEqual(parser.page_title, 'HARBOR 1964 World Games | Archive')
+        self.assertNotIn('1964', '\n'.join(parser.parts))
+
+    @patch('web_evidence.fetch_source')
+    def test_document_edition_survives_other_editions_in_navigation(self, fetch):
+        url = 'https://example.org/history'
+        fetch.return_value = {'url': url, 'page_title': 'HARBOR 1964 World Games | Archive',
+                              'text': 'Site navigation\nHARBOR 1964 World Games\nThe event was held in Harbor in 1964.\nOTHER 1972 Winter Games'}
+        verify = Mock()
+        result = check_web_answer({'answer': 'Harbor hosted the World Games Harbor 2020 in 2021.',
+                                  'sources': [{'url': url, 'title': 'Harbor 2020'}]}, '', verify, Pair, Mock())
+        self.assertEqual(result['verdict'], 'UNVERIFIED')
+        verify.assert_not_called()
+
+    def test_named_event_editions_are_distinct_without_filtering_disputed_dates(self):
+        old = {'excerpt': 'HARBOR 1964 World Games\nThe games ran from 10 to 24 October 1964.'}
+        current = {'excerpt': 'HARBOR 2020 World Games\nThe event took place in 2021.'}
+        self.assertEqual(edition_relevance_gaps('Harbor hosted the World Games Harbor 2020 in 2021.', old), ['2020'])
+        self.assertEqual(edition_relevance_gaps('Harbor hosted the World Games Harbor 2020 in 2022.', current), [])
+        # A year asserted as an attribute is still eligible for contradiction.
+        self.assertEqual(edition_relevance_gaps('Harbor hosted the World Games in 2021.', old), [])
+
+    def test_calendar_dates_do_not_become_edition_names(self):
+        candidate = {'excerpt': 'July 2020\nHarbor hosted the games.'}
+        self.assertEqual(edition_relevance_gaps('Harbor hosted the games in August 2021.', candidate), [])
+
+    @patch('web_evidence.fetch_source')
+    def test_wrong_edition_passage_does_not_reach_verifier(self, fetch):
+        url = 'https://example.org/history'
+        fetch.return_value = {'url': url, 'text': 'HARBOR 1964 World Games\nThe games were held in Harbor during October 1964.'}
+        verify = Mock()
+        result = check_web_answer({'answer': 'Harbor hosted the World Games Harbor 2020 in 2021.',
+                                  'sources': [{'url': url, 'title': 'Harbor 2020'}]}, '', verify, Pair, Mock())
+        self.assertEqual(result['verdict'], 'UNVERIFIED')
+        verify.assert_not_called()
+
+    @patch('demo_routes.gemini_settings', return_value=('fake-key', 'gemini-test'))
+    @patch('demo_routes.generate_answer')
+    @patch('web_evidence.fetch_source')
+    def test_repeated_discovery_urls_cannot_hide_a_fifth_new_source(self, fetch, generate, settings):
+        claim = 'NOVA went on an indefinite hiatus in 2016.'
+        old = [{'url': f'https://example.org/old{i}', 'title': 'NOVA indefinite hiatus 2016'} for i in range(4)]
+        fresh = {'url': 'https://example.net/history', 'title': 'History'}
+        generate.side_effect = [{'answer': claim, 'sources': old},
+                                {'answer': 'Replacement prose is not evidence.', 'sources': old + [fresh]}]
+        fetch.side_effect = lambda url: {'url': url, 'text': claim if url == fresh['url'] else 'NOVA performed concerts. Its singer released a solo album.'}
+        def verify(pair):
+            result = Mock()
+            match = claim in pair.context
+            result.model_dump.return_value = {'verdict': 'PASS' if match else 'BLOCK', 'pass_probability': .99 if match else .01}
+            return result
+        app = FastAPI(); app.include_router(create_demo_router(verify, Pair, Mock()))
+        data = TestClient(app).post('/v1/demo/web', json={'question': 'When did NOVA pause activities?'}).json()
+        self.assertEqual(data['verdict'], 'PASS')
+        self.assertEqual(data['answer'], claim)
+        self.assertEqual(generate.call_count, 2)
+        self.assertEqual(fetch.call_count, 5)
+        self.assertIn(old[0]['url'], generate.call_args.args[4])
+        self.assertEqual(len(data['sources']), 5)
+
+    def test_compound_clauses_preserve_original_relationship(self):
+        sentence = 'NOVA continues with seven members while Alex is on hiatus.'
+        checks = prepare_web_claims(sentence, [])
+        self.assertEqual(checks[0]['statement'], sentence)
+        self.assertEqual(checks[0]['compound_relation'], 'while')
+        self.assertEqual([c['statement'] for c in checks[1:]], ['NOVA continues with seven members.', 'Alex is on hiatus.'])
+        self.assertTrue(all(c['original_statement'] == sentence for c in checks[1:]))
+
+    def test_ambiguous_compounds_are_not_split(self):
+        for sentence in ['NOVA may continue while Alex is on hiatus.',
+                         'NOVA does not perform while Alex is on hiatus.',
+                         'NOVA performs after Alex leaves and Sam returns.',
+                         'NOVA performs while he is away.',
+                         'NOVA said Alex performs while Sam is away.']:
+            self.assertIsNone(explicit_clause_parts(sentence), sentence)
+
+    @patch('web_evidence.fetch_source')
+    def test_supported_parts_cannot_override_unsupported_relationship(self, fetch):
+        url = 'https://example.org/group'
+        sentence = 'NOVA continues with seven members because Alex is on hiatus.'
+        fetch.return_value = {'url': url, 'text': 'NOVA continues with seven members. Alex is on hiatus.'}
+        def verify(pair):
+            result = Mock()
+            result.model_dump.return_value = {'verdict': 'BLOCK' if 'because' in pair.response else 'PASS',
+                                               'pass_probability': .01 if 'because' in pair.response else .99}
+            return result
+        result = check_web_answer({'answer': sentence, 'sources': [{'url': url, 'title': 'Group'}]}, '', verify, Pair, Mock())
+        self.assertEqual(result['verdict'], 'BLOCK')
+        self.assertEqual([c['verdict'] for c in result['checks']], ['BLOCK', 'PASS', 'PASS'])
+
+    @patch('demo_routes.gemini_settings', return_value=('fake-key', 'gemini-test'))
+    @patch('demo_routes.generate_answer')
+    @patch('web_evidence.fetch_source')
+    def test_unrelated_membership_passages_are_unverified_after_bounded_search(self, fetch, generate, settings):
+        claim = 'The members of NOVA are Alex, Sam, and River.'
+        url = 'https://example.org/music'
+        generate.return_value = {'answer': claim, 'sources': [{'url': url, 'title': 'NOVA official members', 'grounded_segments': [claim]}]}
+        fetch.return_value = {'url': url, 'text': 'Oscar, Daniel and Roy play drums. Their group released a new record.'}
+        verify = Mock()
+        app = FastAPI(); app.include_router(create_demo_router(verify, Pair, Mock()))
+        result = TestClient(app).post('/v1/demo/web', json={'question': 'Who belongs to NOVA?'}).json()
+        self.assertEqual(result['verdict'], 'UNVERIFIED')
+        self.assertEqual(result['checks'][0]['evidence'], [])
+        self.assertTrue(result['checks'][0]['relevance_note'])
+        self.assertEqual(generate.call_count, 2)
+        verify.assert_not_called()
+
+    @patch('web_evidence.fetch_source')
+    def test_subject_gate_keeps_contrary_member_evidence(self, fetch):
+        url = 'https://example.org/music'
+        fetch.return_value = {'url': url, 'text': 'NOVA has two members: Oscar and Daniel.'}
+        verify = Mock()
+        verify.return_value.model_dump.return_value = {'verdict': 'BLOCK', 'pass_probability': .01}
+        result = check_web_answer({'answer': 'The members of NOVA are Alex, Sam, and River.',
+                                  'sources': [{'url': url, 'title': 'Music'}]}, '', verify, Pair, Mock())
+        self.assertEqual(result['verdict'], 'BLOCK')
+        verify.assert_called()
+
+    @patch('web_evidence.fetch_source')
+    def test_relevance_filter_precedes_shortlist_so_unrelated_pages_cannot_fill_it(self, fetch):
+        urls = ['https://example.org/irrelevant', 'https://example.net/group']
+        fetch.side_effect = [
+            {'url': urls[0], 'text': 'The members are Alex, Sam, and River. Members released a record.'},
+            {'url': urls[1], 'text': 'NOVA\nAlex, Sam, and River are the three members.'}]
+        verify = Mock()
+        verify.return_value.model_dump.return_value = {'verdict': 'PASS', 'pass_probability': .99}
+        result = check_web_answer({'answer': 'The members of NOVA are Alex, Sam, and River.',
+                                  'sources': [{'url': u, 'title': 'Group'} for u in urls]}, '', verify, Pair, Mock())
+        self.assertEqual(result['verdict'], 'PASS')
+        self.assertEqual(result['checks'][0]['evidence'][0]['url'], urls[1])
+
     def test_table_order_uses_labels_not_matching_values(self):
         cells = [{'column_label': 'Rank', 'text': '1'},
                  {'column_label': 'President', 'text': 'Alex Morgan'},

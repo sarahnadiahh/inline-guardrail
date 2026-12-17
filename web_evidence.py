@@ -139,6 +139,17 @@ class TextExtractor(HTMLParser):
         return self.root
 
     @property
+    def page_title(self):
+        """Read the document's literal title, independently of provider citations."""
+        def find(node):
+            if isinstance(node, str):
+                return ''
+            if node['tag'] == 'title':
+                return ' '.join(self._render(node, False).split())
+            return next((value for child in node['children'] if (value := find(child))), '')
+        return find(self.root)
+
+    @property
     def parts(self):
         selected = self._content_root()
         text = self._render(selected, selected is not self.root)
@@ -389,7 +400,18 @@ def web_passages(text):
                 continue
             excerpt = text[line.start():lines[index + width - 1].end()].strip()
             if 3 <= len(excerpt.split()) <= 160 and excerpt not in seen:
-                chunks.append({'excerpt': excerpt, 'passage_kind': 'web_paragraph'})
+                passage = {'excerpt': excerpt, 'passage_kind': 'web_paragraph'}
+                sections = [c for c in chunks if c.get('passage_kind') == 'section' and c.get('source_heading')
+                            and c['source_start'] <= line.start() and c['source_end'] >= lines[index + width - 1].end()]
+                if sections:
+                    section = min(sections, key=lambda c: c['source_end'] - c['source_start'])
+                    heading = section['source_heading']
+                    model_text = heading + '\n' + excerpt
+                    if heading not in excerpt and len(model_text.split()) <= 180:
+                        passage.update(source_heading=heading, model_text=model_text,
+                                       heading_start=section['heading_start'], heading_end=section['heading_end'],
+                                       transformation='Literal containing section heading retained with fallback paragraph.')
+                chunks.append(passage)
                 seen.add(excerpt)
     return chunks
 
@@ -405,6 +427,25 @@ def normalize_number_terms(text):
     pattern = r'\b(?:\d+(?:st|nd|rd|th)|' + '|'.join(ordinals) + r')\b'
     return re.sub(pattern, lambda m: str(ordinals[m[0].lower()]) if m[0].lower() in ordinals
                   else re.sub(r'(?:st|nd|rd|th)$', '', m[0], flags=re.I), text, flags=re.I)
+
+
+def explicit_clause_parts(sentence):
+    """Expose positive standalone clauses without discarding their relationship.
+
+    Reject quotation/reporting, modal, conditional and negative scope. The
+    original statement must still be checked; these parts cannot prove timing
+    or causality on their own.
+    """
+    if re.search(r'["\u201c\u201d;]|\b(?:if|unless|either|neither|not|never|only|may|might|could|would|said|says|reported|claims|believes)\b', sentence, re.I):
+        return None
+    pieces = re.split(r'\s+(while|because|after)\s+', sentence.rstrip('.'), flags=re.I)
+    if len(pieces) != 3:
+        return None
+    clauses = [pieces[0].strip().rstrip(','), pieces[2].strip()]
+    predicate = r'(?:is|are|was|were|has|have|had|continues|continue|promotes|promote|works|worked|served|serves|performed|performs|remains|remain|paused|resumed)'
+    if not all(re.fullmatch(r'[A-Z][\w\u2019\x27-]*(?:\s+[A-Z][\w\u2019\x27-]*){0,5}\s+' + predicate + r'\s+.+', c) for c in clauses):
+        return None
+    return pieces[1].lower(), [c + '.' for c in clauses]
 
 
 def prepare_web_claims(answer, chunks):
@@ -437,6 +478,16 @@ def prepare_web_claims(answer, chunks):
     for sentence in sentences:
         sentence = re.sub(r'^\s*(?:[-*\u2022\u2013\u2014]\s*|\d+[.)]\s+)', '', sentence).strip()
         if not sentence:
+            continue
+        compound = explicit_clause_parts(sentence)
+        if compound:
+            relation, parts = compound
+            prepared.append({'statement': sentence, 'compound_relation': relation,
+                             'clause_statements': parts,
+                             'claim_normalization': 'Original relationship retained for verification; clause checks are additional.'})
+            prepared.extend({'statement': part, 'original_statement': sentence,
+                             'clause_role': 'additional_fact_check', 'compound_relation': relation}
+                            for part in parts)
             continue
         # Require a complete positive appearance predicate and an exhaustive
         # sequence of title (year) items. Do not distribute negation, counts,
@@ -471,7 +522,7 @@ def prepare_web_claims(answer, chunks):
     return prepared
 
 
-def _rank_web_passages(chunks, statement, question, limit=3):
+def _rank_web_passages(chunks, statement, question, limit=3, candidate_filter=None):
     """Rank full-claim coverage before captions that only name the subject."""
     normalized = normalize_number_terms(statement)
     numbers = set(re.findall(r'\b\d+(?:\.\d+)?\b', normalized))
@@ -511,6 +562,8 @@ def _rank_web_passages(chunks, statement, question, limit=3):
     if constrained:
         candidates = [c for c in candidates if c.get('url') not in constrained
                       or c in constrained[c.get('url')]]
+    if candidate_filter is not None:
+        candidates = [c for c in candidates if candidate_filter(c)]
     def number_coverage(candidate):
         value = normalize_number_terms(candidate.get('model_text', candidate['excerpt']))
         words = set(topic_words(value))
@@ -549,7 +602,7 @@ def _rank_web_passages(chunks, statement, question, limit=3):
     return unique
 
 
-def retrieve_web_passages(chunks, statement, question, limit=3):
+def retrieve_web_passages(chunks, statement, question, limit=3, candidate_filter=None):
     """Align claims to cited sources, then let the verifier judge real passages."""
     canonical = normalize_slide_text(normalize_number_terms(statement)).lower().rstrip('.')
     terms = set(topic_words(canonical)) - GAP_STOP
@@ -564,8 +617,8 @@ def retrieve_web_passages(chunks, statement, question, limit=3):
         return score
     best = max((alignment(c) for c in chunks), default=0)
     aligned = [c for c in chunks if best and alignment(c) == best]
-    primary = _rank_web_passages(aligned, statement, question, limit) if aligned else []
-    general = _rank_web_passages(chunks, statement, question, limit)
+    primary = _rank_web_passages(aligned, statement, question, limit, candidate_filter) if aligned else []
+    general = _rank_web_passages(chunks, statement, question, limit, candidate_filter)
     result = []
     seen = set()
     for candidate in primary + general:
@@ -601,8 +654,10 @@ def fetch_source(url):
                 labelled_passages = []
                 list_passages = []
                 block_passages = []
+                page_title = ''
                 if 'html' in content_type:
                     parser = TextExtractor(); parser.feed(text); text = '\n'.join(parser.parts)
+                    page_title = parser.page_title
                     table_passages = parser.table_passages
                     person_passages = parser.person_passages
                     labelled_passages = parser.labelled_passages
@@ -610,7 +665,7 @@ def fetch_source(url):
                     block_passages = parser.block_passages
                 if len(text.strip()) < 60:
                     raise ValueError('Not enough readable text on this source.')
-                return {'url': url, 'text': text[:100_000], 'table_passages': table_passages,
+                return {'url': url, 'text': text[:100_000], 'page_title': page_title, 'table_passages': table_passages,
                         'structured_passages': table_passages + person_passages + labelled_passages + list_passages + block_passages}
     raise ValueError('Too many source redirects.')
 
@@ -692,6 +747,72 @@ def claim_ordered_table_context(candidate, statement):
     return '\n'.join(context + [fields])
 
 
+def edition_relevance_gaps(statement, candidate):
+    """Reject a different explicitly named edition, not a disputed event date.
+
+    A title-like name immediately followed by a year identifies the requested
+    edition. Ordinary date assertions ("hosted in 2021") do not. Only literal
+    source headings/short lines can establish a conflicting edition.
+    """
+    token = r'[A-Z][A-Za-z\u2019\x27-]*'
+    named_year = re.compile(r'\b(' + token + r'(?:\s+' + token + r'){0,5})\s+((?:19|20)\d{2})\b')
+    months = set('january february march april may june july august september october november december'.split())
+    targets = [(set(topic_words(m[1])), m[2]) for m in named_year.finditer(statement)
+               if not months.intersection(m[1].lower().split())]
+    if not targets:
+        return []
+    context = candidate.get('model_text', candidate['excerpt'])
+    headings = list(candidate.get('source_spans', [])[:-1]) + candidate.get('edition_headings', [])
+    headings += [candidate.get('source_heading', '')]
+    headings += candidate['excerpt'].splitlines()[:5]
+    for heading in headings:
+        if not heading or len(heading.split()) > 14 or re.search(r'[.!?;]', heading):
+            continue
+        match = named_year.search(heading)
+        if not match or months.intersection(heading.lower().split()):
+            continue
+        heading_terms = set(topic_words(heading))
+        for terms, year in targets:
+            if terms.intersection(heading_terms) and match[2] != year and not re.search(r'\b' + year + r'\b', context):
+                return [year]
+    return []
+
+
+def subject_relevance_gaps(statement, candidate, names=None):
+    """Conservative literal subject gate, independent of the claim's answer.
+
+    Only gate a clearly named subject before an explicit predicate. Do not
+    require agreement with its claimed members, dates, roles or other values.
+    Headings count only when extracted as actual source text, never URL/title
+    metadata or provider grounding prose.
+    """
+    edition_gaps = edition_relevance_gaps(statement, candidate)
+    if edition_gaps:
+        return edition_gaps
+    match = re.match(r'^\s*(.+?)\s+(?:is|are|was|were|has|have|had|served|serves|hosted|hosts|'
+                     r'played|plays|worked|works|released|releases|contains|contain|includes|include|'
+                     r'ranked|ranks|appeared|starred|voiced|directs|chairs)\b', statement, re.I)
+    if not match:
+        return []
+    subject = re.sub(r'^(?:the|an?)\s+', '', match[1], flags=re.I)
+    # In a membership assertion the group, not the claimed member list, is
+    # the retrieval anchor. This applies to organizations of any name.
+    subject = re.sub(r'^(?:members?|players?|employees?|founders?)\s+of\s+(?:the\s+)?', '', subject, flags=re.I)
+    subject = normalize_source_names(subject, names or {})[0]
+    parts = subject.split()
+    if not 1 <= len(parts) <= 6 or not any(re.match(r'[A-Z]', p) for p in parts):
+        return []
+    if any(not (re.match(r'[A-Z]', p) or p.lower() in ('of', 'and', 'the', 'de', 'van', 'von')) for p in parts):
+        return []  # Ambiguous/descriptive subjects continue through normal NLI.
+    terms = set(topic_words(subject)) - GAP_STOP
+    context = candidate.get('model_text', candidate['excerpt'])
+    context = normalize_source_names(context, names or {})[0]
+    words = set(topic_words(context))
+    # This is a gross-mismatch filter, not entity resolution. A supported
+    # abbreviation/short name may omit some words; identity is audited separately.
+    return sorted(terms) if terms and not terms.intersection(words) else []
+
+
 def check_web_answer(generated, question, verify, request_class, validate_pair, source_cache=None, max_sources=4):
     source_cache = {} if source_cache is None else source_cache
     sources = []; chunks = []; seen = set(); name_maps = {}
@@ -710,9 +831,20 @@ def check_web_answer(generated, question, verify, request_class, validate_pair, 
                 raise fetched
             source.update(url=fetched['url'], status='retrieved')
             name_maps[fetched['url']] = source_name_aliases(fetched['text'])
+            # Legacy pages sometimes encode their edition heading as plain
+            # text rather than an h-tag. Propagate only unambiguous literal
+            # title-shaped year lines; multi-edition pages stay passage-local.
+            edition_headings = [line.strip() for line in fetched['text'].splitlines()
+                if re.fullmatch(r'[A-Z][A-Za-z\u2019\x27 -]{1,100}\s+(?:19|20)\d{2}(?:\s+[A-Z][A-Za-z-]*){0,5}', line.strip())]
+            if len({year for heading in edition_headings for year in re.findall(r'\b(?:19|20)\d{2}\b', heading)}) != 1:
+                edition_headings = []
+            document_title = re.split(r'[|\uff5c]', fetched.get('page_title', ''), maxsplit=1)[0].strip()
+            if re.fullmatch(r'[A-Z][A-Za-z\u2019\x27 -]{1,100}\s+(?:19|20)\d{2}(?:\s+[A-Z][A-Za-z-]*){0,5}', document_title):
+                edition_headings = [document_title]
             for chunk in web_passages(fetched['text']) + fetched.get('structured_passages', fetched.get('table_passages', [])):
                 chunks.append({**{k:v for k,v in chunk.items() if k != 'page'},
                                'url': fetched['url'], 'title': citation['title'],
+                               'edition_headings': edition_headings,
                                'grounded_segments': citation.get('grounded_segments', [])})
         except (requests.RequestException, ValueError, OSError) as error:
             source_cache[citation['url']] = error
@@ -735,7 +867,9 @@ def check_web_answer(generated, question, verify, request_class, validate_pair, 
         model_statement = normalize_acronym_claim(normalize_slide_text(statement))
         evidence = []
         unresolved = []
-        candidates = retrieve_web_passages(chunks, statement, question)
+        relevant = [c for c in chunks if not subject_relevance_gaps(statement, c, name_maps.get(c['url']))]
+        candidates = retrieve_web_passages(chunks, statement, question,
+            candidate_filter=lambda c: not subject_relevance_gaps(statement, c, name_maps.get(c['url'])))
         for candidate in candidates:
             excerpt = candidate['excerpt']
             model_context = normalize_slide_text(claim_ordered_table_context(candidate, statement))
@@ -767,6 +901,7 @@ def check_web_answer(generated, question, verify, request_class, validate_pair, 
         checks.append({**claim, 'statement': statement, 'model_statement': model_statement,
                        'unresolved_names': unresolved,
                        'identity_note': 'One or more source pages did not establish the requested full-name identity.' if unresolved else '',
+                       'relevance_note': 'No retrieved passage matched the named subject or requested edition; unrelated passages were excluded.' if chunks and not relevant else '',
                        'verdict': verdict, 'evidence': evidence,
                        'missing_evidence_terms': sorted(set(missing_evidence_terms(statement, chunks)) |
                            set(missing_evidence_terms(statement, candidates)))})

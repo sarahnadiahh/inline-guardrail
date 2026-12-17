@@ -39,10 +39,10 @@ Changes:
 
 Validation:
 
-- 219 automated tests passed, including nineteen cross-format structural tests
+- 235 automated tests passed, including nineteen cross-format structural tests
   and twelve merged-table tests (shared cells, multi-level headings, blank cells,
   row groups, independent tables, malformed spans, and optional closing tags),
-  plus eight PDF-continuation tests. The PDF UI test checks links to both pages.
+  plus eleven PDF-continuation tests. The PDF UI test checks links to both pages.
   The full suite also includes the shared source-faithful generation-policy test.
   Twenty-one name-matching tests cover distinct identities, shared short forms,
   wrapped names, initials, possessives, negation, qualifiers, source isolation,
@@ -75,6 +75,48 @@ Validation:
   remained false BLOCKs. Reversed-charge controls remained BLOCK with this fix.
   A more aggressive atomic-shortlist experiment introduced a false PASS and was
   discarded. No word-splitting guesses or chemistry-specific rules were deployed.
+  A conservative web subject filter rejects gross subject mismatches before the
+  bounded shortlist is formed, while preserving the original record-identity audit.
+  It recognizes named subjects before explicit predicates and group-membership
+  subjects. Source headings count; citation titles, URLs and grounding prose do not.
+  It requires some literal subject overlap, not full-name repetition or agreement
+  with claimed values. With no eligible evidence the result is UNVERIFIED and the
+  existing single discovery round targets missing terms. Tests cover unrelated
+  member lists, contrary member lists and relevant source selection. All eleven
+  existing real-source scenarios retained expected results. No live Gemini search
+  was used to measure the reported BTS example; retrieval can still be incomplete.
+  Web generation now explicitly discourages joining independent facts. A narrow
+  compound-clause parser adds fact checks for explicit named-subject clauses linked
+  by while/because/after, retaining the original relationship as a required check.
+  Quoted, reported, modal, negative, conditional and ambiguous clauses stay intact.
+  The observed Alpha Drive One example produces two PASS fact checks while its
+  original compound check remains BLOCK; this is diagnostic, not a claimed full
+  correction. Passing parts cannot override an unverified causal/temporal link.
+  Alternative discovery excludes already inspected exact URLs before applying
+  its four-source budget, so repeated citations cannot hide a new fifth result.
+  The search prompt lists inspected URLs and requests different pages. A route
+  regression test verifies new evidence is fetched once, original prose stays
+  unchanged, and the original four sources remain available. This does not
+  guarantee Gemini returns a better source; no live provider call was made.
+  A direct fetch of the One Direction Wikipedia page exceeded the existing
+  source-size/time bound. No bypass or increased download budget was introduced.
+  Named editions are now disambiguated using literal source title/heading text.
+  Fallback paragraphs retain their containing section heading. The source HTML
+  document title is extracted independently of provider citation metadata, so a
+  1964 article cannot borrow a Tokyo 2020 label from search. Ordinary disputed
+  dates remain eligible for NLI; numeric agreement is not a support override.
+  A direct check of the actual JOC Tokyo 1964 page excludes it for both reported
+  Tokyo 2020 claims (UNVERIFIED with zero verifier calls when it is the sole
+  source). This confirms exclusion, not successful live Tokyo 2020 discovery.
+  PDF continuation retrieval now recognizes function headings and explicit
+  caller/callee transitions across adjacent pages within the same word budget.
+  Function bundles require the named functions in the claim; explicit directed
+  call assertions must match the source call edge. A different function mention
+  alone never establishes a transition. The observed IP input claim passes with
+  pages 27 and 28 together (0.8641). Wrong-callee, reversed-call and skipped-check
+  controls remain BLOCK. Initial unconstrained bundling produced false PASSes
+  on these controls and was not deployed. This is an observed development check,
+  not a new held-out accuracy result; single-page NLI limitations remain.
   The earlier eleven cross-format scenarios still matched their expected results
   after name consistency was enabled, including member lists and initialled names.
 - Google Search and local PDF JavaScript UI checks passed.

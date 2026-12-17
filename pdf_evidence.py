@@ -113,7 +113,7 @@ def extract_pages(data):
 
 
 def adjacent_page_passages(pages, max_words=220):
-    """Join only adjacent continuations with the same literal slide heading.
+    """Join adjacent topic continuations or an explicit caller/callee transition.
 
     Keep each source excerpt/page separately. A shared document header or page
     number is not a topic match. No classifier outcome triggers this operation.
@@ -134,9 +134,20 @@ def adjacent_page_passages(pages, max_words=220):
                     stems[match[1]] >= max(3, len(pages) / 2)):
                 lines.pop(0)
         value = normalize_slide_text(lines[0]).strip() if lines else ''
-        return value.casefold() if 2 <= len(value.split()) <= 16 and not value.endswith('?') else ''
+        is_function = bool(re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*\(\)', value))
+        return value.casefold() if (2 <= len(value.split()) <= 16 or is_function) and not value.endswith('?') else ''
     for first, second in zip(pages, pages[1:]):
-        if second['page'] != first['page'] + 1 or not heading(first) or heading(first) != heading(second):
+        first_heading, second_heading = heading(first), heading(second)
+        call_transition = False
+        if (re.fullmatch(r'[a-z_][a-z0-9_]*\(\)', first_heading) and
+                re.fullmatch(r'[a-z_][a-z0-9_]*\(\)', second_heading) and first_heading != second_heading):
+            target = re.escape(second_heading)
+            body = normalize_slide_text(slide_body(first, pages))
+            call_transition = bool(re.search(
+                r'(?<!\w)' + target + r'\s*(?:(?:is|gets)\s+)?called\b|'
+                r'\b(?:calls?|invokes?)\s+' + target + r'(?!\w)', body, re.I))
+        if (second['page'] != first['page'] + 1 or not first_heading or
+                not (first_heading == second_heading or call_transition)):
             continue
         sources = [{'page': p['page'], 'excerpt': slide_body(p, pages)} for p in (first, second)]
         if sum(len(s['excerpt'].split()) for s in sources) > max_words:
@@ -144,8 +155,12 @@ def adjacent_page_passages(pages, max_words=220):
         excerpt = '\n\n'.join(f"[PDF page {s['page']}]\n{s['excerpt']}" for s in sources)
         yield {'page': first['page'], 'pages': [s['page'] for s in sources],
                'excerpt': excerpt, 'source_passages': sources,
+               'required_functions': sorted({v for v in (first_heading, second_heading)
+                                             if re.fullmatch(r'[a-z_][a-z0-9_]*\(\)', v)}),
+               'source_call_edge': [first_heading, second_heading] if call_transition else None,
                'passage_kind': 'page_continuation',
-               'transformation': 'Bounded adjacent pages with the same slide heading; all source excerpts retained.'}
+               'transformation': ('Bounded adjacent caller/callee pages linked by an explicit source call; all source excerpts retained.'
+                                  if call_transition else 'Bounded adjacent pages with the same slide heading; all source excerpts retained.')}
 
 
 def chunks_for_pages(pages):
@@ -374,6 +389,15 @@ def retrieve(chunks, claim, question='', limit=3, index_text=None):
     frequencies = Counter(term for bag in bags for term in bag)
     ranked = []
     for chunk, bag in zip(chunks, bags):
+        if any(not re.search(r'(?<!\w)' + re.escape(name) + r'(?!\w)', claim, re.I)
+               for name in chunk.get('required_functions', [])):
+            continue
+        if chunk.get('required_functions'):
+            function = r'[A-Za-z_][A-Za-z0-9_]*\(\)'
+            edge = re.search(r'(?<!\w)(' + function + r')(?:(?!' + function + r').){0,180}?'
+                             r'\b(?:calls?|invokes?)\s+(' + function + r')', claim, re.I)
+            if edge and [edge[1].lower(), edge[2].lower()] != chunk.get('source_call_edge'):
+                continue  # This bundle does not document the asserted directed call.
         # A generic interface page cannot crowd out a page naming the requested topic.
         if anchors and not anchors.issubset(bag):
             continue
