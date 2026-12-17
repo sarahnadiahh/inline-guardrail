@@ -17,6 +17,26 @@ class Pair(BaseModel):
 
 
 class WebExtractionTests(unittest.TestCase):
+    def test_listing_does_not_suppress_detail_from_an_independent_source(self):
+        listing = {'url': 'https://example.org/list', 'excerpt': 'Album catalogue\nOrion Record (2026)',
+                   'passage_kind': 'web_list_item', 'source_spans': ['Album catalogue', 'Orion Record (2026)']}
+        detail = {'url': 'https://example.net/detail', 'excerpt': 'Orion Record contains 12 tracks.'}
+        selected = retrieve_web_passages([listing, detail], 'Orion Record is a 12-track record.', '')
+        self.assertTrue(any(c['url'] == detail['url'] for c in selected))
+        self.assertIn('12 tracks', selected[0]['excerpt'])
+
+    @patch('web_evidence.fetch_source')
+    def test_unrelated_number_elsewhere_does_not_satisfy_claim_detail(self, fetch):
+        url = 'https://example.org/list'
+        fetch.return_value = {'url': url, 'text': 'Orion Record (2026)\nA different performer released 12 songs.',
+            'structured_passages': [{'excerpt': 'Album catalogue\nOrion Record (2026)',
+                'passage_kind': 'web_list_item', 'source_spans': ['Album catalogue', 'Orion Record (2026)']}]}
+        verify = Mock()
+        verify.return_value.model_dump.return_value = {'verdict': 'BLOCK', 'pass_probability': .01}
+        result = check_web_answer({'answer': 'Orion Record is a 12-track record.',
+                                  'sources': [{'url': url, 'title': 'Catalogue'}]}, '', verify, Pair, Mock())
+        self.assertIn('12', result['coverage_gaps'][0]['terms'])
+
     def test_source_title_punctuation_and_dated_appearances(self):
         answer = ('Pond Naravit appeared in guest or supporting television roles in '
                   'The Gifted: Graduation (2020), Oops! Mr. Superstar Hit on Me (2022), '

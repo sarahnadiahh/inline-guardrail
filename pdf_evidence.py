@@ -5,6 +5,8 @@ import re
 import unicodedata
 from collections import Counter
 from pypdf import PdfReader
+from evidence_passages import text_passages, sentence_spans
+from source_names import source_name_aliases, normalize_source_names, unresolved_source_names
 
 MAX_BYTES = 12 * 1024 * 1024
 STOP = set('a an the is are was were be been of to in on at for and or with this that it its as by from does do what which how explain'.split())
@@ -110,10 +112,54 @@ def extract_pages(data):
     return pages
 
 
+def adjacent_page_passages(pages, max_words=220):
+    """Join only adjacent continuations with the same literal slide heading.
+
+    Keep each source excerpt/page separately. A shared document header or page
+    number is not a topic match. No classifier outcome triggers this operation.
+    """
+    stems = Counter()
+    for page in pages:
+        lines = [line.strip() for line in page['text'].splitlines() if line.strip()]
+        match = re.fullmatch(r'(.+\S)\s+(\d+)', lines[0]) if lines else None
+        if match and match[2] == str(page['page']):
+            stems[match[1]] += 1
+    def heading(page):
+        lines = [line.strip() for line in slide_body(page, pages).splitlines() if line.strip()]
+        while lines and lines[0] == str(page['page']):
+            lines.pop(0)
+        if lines:
+            match = re.fullmatch(r'(.+\S)\s+(\d+)', lines[0])
+            if (match and match[2] == str(page['page']) and
+                    stems[match[1]] >= max(3, len(pages) / 2)):
+                lines.pop(0)
+        value = normalize_slide_text(lines[0]).strip() if lines else ''
+        return value.casefold() if 2 <= len(value.split()) <= 16 and not value.endswith('?') else ''
+    for first, second in zip(pages, pages[1:]):
+        if second['page'] != first['page'] + 1 or not heading(first) or heading(first) != heading(second):
+            continue
+        sources = [{'page': p['page'], 'excerpt': slide_body(p, pages)} for p in (first, second)]
+        if sum(len(s['excerpt'].split()) for s in sources) > max_words:
+            continue
+        excerpt = '\n\n'.join(f"[PDF page {s['page']}]\n{s['excerpt']}" for s in sources)
+        yield {'page': first['page'], 'pages': [s['page'] for s in sources],
+               'excerpt': excerpt, 'source_passages': sources,
+               'passage_kind': 'page_continuation',
+               'transformation': 'Bounded adjacent pages with the same slide heading; all source excerpts retained.'}
+
+
 def chunks_for_pages(pages):
     chunks = []
     for original in pages:
         page = {**original, 'text': slide_body(original, pages)}
+        body_offset = original['text'].find(page['text'])
+        for passage in text_passages(page['text']):
+            passage['source_start'] += body_offset
+            passage['source_end'] += body_offset
+            if 'heading_start' in passage:
+                passage['heading_start'] += body_offset
+                passage['heading_end'] += body_offset
+            chunks.append({'page': page['page'], **passage})
         for passage in acronym_passages(page['text']):
             chunks.append({'page': page['page'], **passage})
             # Gemini may return one factual claim per letter. Preserve those
@@ -134,9 +180,7 @@ def chunks_for_pages(pages):
                 break
         # Keep literal sentence spans as additional candidates. Long narrative
         # chunks can obscure a short fact; retain wider chunks for context too.
-        starts = [0] + [m.end() for m in re.finditer(r'(?<=[.!?])\s+(?=[A-Z])', page['text'])]
-        ends = starts[1:] + [len(page['text'])]
-        for start, end in zip(starts, ends):
+        for start, end in sentence_spans(page['text']):
             excerpt = page['text'][start:end].strip()
             plain = normalize_slide_text(excerpt)
             if (8 <= len(plain.split()) <= 90
@@ -154,6 +198,31 @@ def chunks_for_pages(pages):
                     and len(excerpt.split()) <= 90
                     and not any(c['page'] == page['page'] and c['excerpt'] == excerpt for c in chunks)):
                 chunks.append({'page': page['page'], 'excerpt': excerpt, 'passage_kind': 'definition_bullet'})
+    # A repeated running title can establish the document's subject when a
+    # section uses pronouns. Keep only literal boundary text from the same page.
+    boundaries = {}
+    counts = Counter()
+    for page in pages:
+        lines = [m for m in re.finditer(r'[^\r\n]+', page['text']) if m[0].strip()]
+        values = []
+        for line in ([lines[0], lines[-1]] if lines else []):
+            value = line[0].strip()
+            if (2 <= len(value.split()) <= 16 and re.search(r'[A-Za-z]', value)
+                    and not re.search(r'copyright|all rights|https?://|www\.|@|\u00a9', value, re.I)
+                    and not re.search(r'[.!?;]$', value)):
+                start = line.start() + len(line[0]) - len(line[0].lstrip())
+                values.append({'text': value, 'source_start': start, 'source_end': start + len(value)})
+        boundaries[page['page']] = values
+        counts.update({v['text'] for v in values})
+    for chunk in chunks:
+        context = [v for v in boundaries[chunk['page']] if counts[v['text']] >= max(3, len(pages) / 2)
+                   and normalize_slide_text(v['text']) not in normalize_slide_text(chunk.get('model_text', chunk['excerpt']))]
+        model_text = '\n'.join([v['text'] for v in context] + [chunk.get('model_text', chunk['excerpt'])])
+        if context and len(model_text.split()) <= 200:
+            chunk.update(model_text=model_text, source_context=context,
+                         transformation=(chunk.get('transformation', '') +
+                             ' Literal repeated header/footer retained from the same source page.').strip())
+    chunks.extend(adjacent_page_passages(pages))
     return chunks
 
 
@@ -317,8 +386,22 @@ def retrieve(chunks, claim, question='', limit=3, index_text=None):
         if score > 0:
             ranked.append({**chunk, 'retrieval_score': round(score, 4),
                            'direct_topic_match': direct_topic_match(claim, chunk['excerpt'])})
-    ranked = sorted(ranked, key=lambda c: (c['direct_topic_match'], c['retrieval_score']), reverse=True)
+    claim_terms = set(index_words(claim))
+    ranked = sorted(ranked, key=lambda c: (c['direct_topic_match'],
+                    len(claim_terms.intersection(index_words(c.get('model_text', c['excerpt'])))),
+                    c['retrieval_score']), reverse=True)
     selected = ranked[:limit]
+    # Keep one complete sentence window when lexical windows with clipped
+    # boundaries otherwise consume the shortlist. Pronouns and category lists
+    # often need several neighbouring sentences to establish their subject.
+    # Match the shortlist's lexical coverage; never use verifier scores here.
+    if selected:
+        best_coverage = max(len(claim_terms.intersection(index_words(c.get('model_text', c['excerpt']))))
+                            for c in selected)
+        complete = [c for c in ranked if c.get('passage_kind') == 'sentence_window'
+                    and len(claim_terms.intersection(index_words(c.get('model_text', c['excerpt'])))) >= best_coverage]
+        if complete and not any(c.get('passage_kind') == 'sentence_window' for c in selected):
+            selected[-1] = min(complete, key=lambda c: len(c.get('model_text', c['excerpt']).split()))
     # Reserve a literal overview passage for lecture-coverage claims, rather
     # than spending all slots on repeated excerpts from detailed topic slides.
     if topic and re.search(r'\b(?:listed|covered|discussed)\s+in\b', claim, re.I):
@@ -332,7 +415,8 @@ def retrieve(chunks, claim, question='', limit=3, index_text=None):
 
 def split_statements(answer):
     statements = [re.sub(r'^\s*(?:[-*\u2022\u2013\u2014](?=[A-Za-z\s])\s*|\d+[.)]\s+)', '', s).strip()
-                  for s in re.split(r'\n+|(?<=[.!?])\s+(?=[A-Z])', answer.strip()) if s.strip()]
+                  for line in re.split(r'\n+', answer.strip())
+                  for a, b in sentence_spans(line) for s in [line[a:b]] if s.strip()]
     if not statements or len(statements) > 12:
         raise ValueError('Paste 1–12 sentences or bullet points at a time.')
     return statements
@@ -426,14 +510,19 @@ def check_pdf_answer(data, answer, question, verify, request_class, validate_pai
         skipped = []
     prepared = [part for claim in prepared for part in split_category_claim(claim)]
     aliases = document_acronyms(pages)
+    names = source_name_aliases('\n'.join(p['text'] for p in pages))
     for claim in prepared:
+        claim['unresolved_names'] = unresolved_source_names(claim['model_statement'], names)
         model_statement = normalize_verified_acronyms(claim['model_statement'], aliases)
         canonical = normalize_acronym_claim(model_statement)
+        canonical, name_changes = normalize_source_names(canonical, names)
         transformations = []
         if model_statement != claim['model_statement']:
             transformations.append('source-confirmed acronym expansion retained; parenthetical acronym omitted')
         if canonical != model_statement:
-            transformations.append('Equivalent explicit acronym-letter relation; original statement retained.')
+            transformations.append('Source-grounded model-input normalization; original statement retained.')
+        if name_changes:
+            claim['name_normalization'] = name_changes
         if transformations:
             claim['model_statement'] = canonical
             claim['claim_normalization'] = ' '.join(transformations)
@@ -441,15 +530,32 @@ def check_pdf_answer(data, answer, question, verify, request_class, validate_pai
         raise ValueError('This answer expands to more than 12 claims. Ask a narrower question.')
     for claim in prepared:
         statement = claim['statement']
+        if claim.get('unresolved_names'):
+            checks.append({**claim, 'verdict': 'UNVERIFIED', 'evidence': [],
+                           'identity_note': 'The source does not establish the full name used in this claim; the shorter name was not treated as an alias.',
+                           'retrieved_passages': 0, 'checked_passages': 0, 'stopped_after_support': False})
+            continue
         validate_pair('Evidence.', claim['model_statement'])
         evidence = []
         candidates = retrieve(chunks, statement, question)
+        # When an eligible joint proof covers additional claim terms, do not
+        # let a contained, incomplete single page overrule it. This is chosen
+        # before classification, not as a response to a BLOCK score.
+        query_terms = set(topic_words(claim['model_statement']))
+        joint = [(set(c['pages']), query_terms.intersection(topic_words(c['excerpt'])))
+                 for c in candidates if c.get('source_passages')]
+        candidates = [c for c in candidates if c.get('source_passages') or not any(
+            c['page'] in ids and query_terms.intersection(topic_words(c['excerpt'])) < covered
+            for ids, covered in joint)]
         for candidate in candidates:
             if claim.get('category_terms') and not set(claim['category_terms']).issubset(tokens(candidate['excerpt'])):
                 continue
             excerpt = candidate['excerpt']
+            too_large = False
             while True:
                 model_context = normalize_slide_text(candidate.get('model_text', excerpt))
+                relevant_names = {c['full_name']: c['short_name'] for c in claim.get('name_normalization', [])}
+                model_context, context_names = normalize_source_names(model_context, relevant_names)
                 model_statement = normalize_slide_text(claim['model_statement'])
                 try:
                     validate_pair(model_context, model_statement)
@@ -457,13 +563,21 @@ def check_pdf_answer(data, answer, question, verify, request_class, validate_pai
                 except Exception as error:
                     if getattr(error, 'status_code', None) != 400:
                         raise
+                    if candidate.get('source_passages'):
+                        # Never silently discard one page or truncate a joint
+                        # proof. Single-page candidates remain available.
+                        too_large = True
+                        break
                     if candidate.get('model_text'):
                         raise ValueError('A structured passage exceeds the token limit; use a shorter source.') from error
                     if len(excerpt) < 100:
                         raise ValueError('A statement is too long. Split it into shorter sentences.') from error
                     excerpt = excerpt[:len(excerpt) // 2].rsplit(' ', 1)[0]
+            if too_large:
+                continue
             result = verify(request_class(context=model_context, response=model_statement)).model_dump()
             evidence.append({**candidate, 'excerpt': excerpt, 'model_context': model_context,
+                             'name_normalization': context_names + claim.get('name_normalization', []),
                              'text_normalized': model_context != excerpt, **result})
             # The decision is existential: later candidates cannot undo a PASS.
             # Retrieval already puts direct topic matches first. Keep untested
@@ -477,7 +591,9 @@ def check_pdf_answer(data, answer, question, verify, request_class, validate_pai
                        'retrieved_passages': len(candidates), 'checked_passages': len(evidence),
                        'stopped_after_support': bool(any(e['verdict']=='PASS' for e in evidence) and len(evidence)<len(candidates)),
                        'evidence': evidence})
-    return {'verdict': 'PASS' if all(c['verdict'] == 'PASS' for c in checks) else 'BLOCK',
+    overall = ('BLOCK' if any(c['verdict'] == 'BLOCK' for c in checks) else
+               'UNVERIFIED' if any(c['verdict'] == 'UNVERIFIED' for c in checks) else 'PASS')
+    return {'verdict': overall,
             'checks': checks, 'page_count': len(pages), 'unreadable_pages': [p['page'] for p in pages if not p['text']],
             'checked_statements': len(checks), 'answer': answer,
             'skipped_preambles': skipped,

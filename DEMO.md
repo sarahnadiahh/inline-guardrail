@@ -6,6 +6,14 @@ retrieved passages for every claim. The interface returns PASS/BLOCK with excerp
 and physical page links for PDFs. Google Search is available through
 `/v1/demo/web` and the **Google Search** tab.
 
+Generation prompts request concise source-faithful wording across reference,
+PDF, and web modes. Technical terms, operations, qualifiers, negation, dates,
+and quantities must be retained; unsupported causal links and conclusions are
+prohibited. This can reduce avoidable paraphrase mismatches but does not guarantee
+that Gemini follows the prompt or that the NLI verifier classifies every claim
+correctly. The original generated wording is still checked without score-driven
+rewriting, threshold changes, or automatic retries designed to obtain PASS.
+
 ## Start
 
 The latest presentation demo uses Docker and the verified retained ANLI candidate.
@@ -59,6 +67,38 @@ three passages per claim and verifies them individually. Evidence is labelled
 Reference text; no fictional PDF page numbers or source URLs are displayed.
 
 ## Google Search
+
+PDF and web evidence use shared, bounded sentence/paragraph/section windows.
+Short adjacent PDF slides sharing the same topic heading can also be checked
+jointly, with both page excerpts and links retained. A joint proof that exceeds
+the input budget is skipped without truncating either source page.
+Initials and common abbreviations stay intact. Source section headings are also
+retained with later PDF sentence windows when
+they fit the evidence budget; the original heading and excerpt offsets remain
+auditable. This supplies local name/context without rewriting the claim.
+Useful repeated page headers/footers can also accompany focused excerpts when
+they occur on that same page. Their original positions are retained; filenames
+are never used to invent a missing subject, and copyright text is excluded.
+Conservative name matching aligns a full name with a unique independently used
+short form established in the supplied source. Original claims/excerpts remain
+visible; changed model-input names are auditable under **Source name matching**.
+Shared short forms, unexpanded initials, unfamiliar spelling variants, and absent
+identity evidence are not automatically equated. A conflicting/unestablished full
+name cannot borrow another person's short-form evidence and returns UNVERIFIED.
+This is not universal coreference resolution; the English NLI model can still err.
+HTML extraction retains heading context with paragraphs, lists, and table rows, and keeps sibling content
+regions. Retrieval considers claim terms and numeric details while retaining
+source provenance. Explicit merged table cells are resolved into labelled row
+fields with source coordinates; missing values are not guessed or forward-filled.
+Missing words or numbers can trigger one additional source
+discovery round; classifier BLOCK alone does not trigger repeated searches.
+Numeric-detail coverage is checked against the selected claim evidence, so an
+unrelated number elsewhere on a page does not satisfy a missing detail. A scoped
+listing constrains its own source page, not independent detail sources. Additional
+search prose never replaces the original answer, and readable evidence is still
+required before any claim can pass.
+These changes do not guarantee correct extraction from every layout or correct
+NLI decisions. Scanned PDFs still require OCR and inaccessible pages remain unavailable.
 
 Select **Google Search**, enter a question, and generate an answer using a
 search-capable Gemini model. The server fetches cited public pages and checks

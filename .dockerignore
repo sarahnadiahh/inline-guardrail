@@ -7,6 +7,9 @@
 !gemini_guardrail.py
 !pdf_evidence.py
 !web_evidence.py
+!evidence_passages.py
+!table_structure.py
+!source_names.py
 !static/
 !static/demo/
 !static/demo/**

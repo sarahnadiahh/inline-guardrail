@@ -107,6 +107,10 @@ def create_demo_router(verify, request_class, validate_pair):
                         ('\nThe original cited pages could not be read. Avoid these sites: ' + ', '.join(sorted(unavailable)) if unreadable else '') +
                         ('\nFind evidence specifically for these claims and topics: ' +
                          '; '.join(g['statement'] + ' [missing: ' + ', '.join(g['terms']) + ']' for g in gaps[:4]) if gaps else '') +
+                        '\nSearch separately for the missing dates, quantities, actions and causes in each claim. '
+                        'Find pages that explicitly state those details, including contrary evidence. '
+                        'A page mentioning the same subject or event is insufficient by itself. '
+                        'Distinguish event dates from publication dates and venue opening dates. ' +
                         '\nUse reliable reporting, institutional or encyclopedic sources on other domains. Search query constraints: ' + exclusions +
                         '\nThis draft needs verification, not agreement; it is not evidence: ' + generated['answer'])
                     try:

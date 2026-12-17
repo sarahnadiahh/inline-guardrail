@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from pydantic import BaseModel
 from demo_routes import create_demo_router
 from gemini_guardrail import generate_answer
-from web_evidence import check_web_answer, public_url, TextExtractor, select_claim_sources
+from web_evidence import check_web_answer, public_url, TextExtractor, select_claim_sources, _rank_web_passages, claim_ordered_table_context
 
 
 class Pair(BaseModel):
@@ -16,6 +16,87 @@ class Pair(BaseModel):
 
 
 class WebTests(unittest.TestCase):
+    def test_table_order_uses_labels_not_matching_values(self):
+        cells = [{'column_label': 'Rank', 'text': '1'},
+                 {'column_label': 'President', 'text': 'Alex Morgan'},
+                 {'column_label': 'Order of presidency', 'text': '3rd'},
+                 {'column_label': 'Notes', 'text': 'Died in office'}]
+        candidate = {'excerpt': 'Original row', 'source_spans': ['Presidents', 'Original row'], 'table_cells': cells}
+        correct = claim_ordered_table_context(candidate, 'Alex Morgan was the third president.')
+        incorrect = claim_ordered_table_context(candidate, 'Alex Morgan was the fourth president.')
+        self.assertEqual(correct, incorrect)
+        self.assertLess(correct.index('Order of presidency:'), correct.index('Rank:'))
+        for cell in cells:
+            self.assertIn(cell['column_label'] + ': ' + cell['text'], correct)
+        self.assertEqual(candidate['excerpt'], 'Original row')
+        self.assertEqual(candidate['table_cells'], cells)
+
+    def test_shortlist_adds_missing_details_before_overlapping_topic_passages(self):
+        claim = 'Harbor hosted the Games from 23 July to 8 August 2021 after postponement due to the pandemic.'
+        chunks = [
+            {'url': 'https://example.org/dates', 'excerpt': 'Harbor hosted the Games from 23 July to 8 August 2021.'},
+            {'url': 'https://example.org/dates', 'excerpt': 'History: Harbor hosted the Games from 23 July to 8 August 2021.'},
+            {'url': 'https://example.org/dates', 'excerpt': 'The Games in Harbor ran from 23 July to 8 August 2021.'},
+            {'url': 'https://example.net/cause', 'excerpt': 'The Games underwent postponement due to the pandemic.'}]
+        selected = _rank_web_passages(chunks, claim, '', limit=3)
+        self.assertIn('https://example.net/cause', [c['url'] for c in selected])
+
+    @patch('demo_routes.gemini_settings', return_value=('fake-key', 'gemini-test'))
+    @patch('demo_routes.generate_answer')
+    @patch('web_evidence.fetch_source')
+    def test_missing_relation_in_selected_record_triggers_search_even_if_elsewhere_on_page(self, fetch, generate, settings):
+        claim = 'Orion Record received a platinum certification.'
+        listing, detail = 'https://example.org/list', 'https://example.net/detail'
+        generate.side_effect = [
+            {'answer': claim, 'sources': [{'url': listing, 'title': 'Catalogue'}]},
+            {'answer': 'Ignore this replacement answer.', 'sources': [{'url': detail, 'title': 'Certification'}]}]
+        pages = {
+            listing: {'url': listing, 'text': 'Orion Record (2026)\nA different album received a platinum certification.',
+                      'structured_passages': [{'excerpt': 'Catalogue\nOrion Record (2026)',
+                       'passage_kind': 'web_list_item', 'source_spans': ['Catalogue', 'Orion Record (2026)']}]},
+            detail: {'url': detail, 'text': 'Orion Record received a platinum certification.'}}
+        fetch.side_effect = lambda url: pages[url]
+        def verify(pair):
+            supported = claim in pair.context
+            result = Mock()
+            result.model_dump.return_value = {'verdict': 'PASS' if supported else 'BLOCK', 'pass_probability': .99 if supported else .01}
+            return result
+        app = FastAPI(); app.include_router(create_demo_router(verify, Pair, Mock()))
+        result = TestClient(app).post('/v1/demo/web', json={'question': 'Describe Orion Record.'}).json()
+        self.assertEqual(generate.call_count, 2)
+        self.assertEqual(result['answer'], claim)
+        self.assertEqual(result['verdict'], 'PASS')
+        self.assertIn('platinum', generate.call_args.args[4])
+
+    @patch('demo_routes.gemini_settings', return_value=('fake-key', 'gemini-test'))
+    @patch('demo_routes.generate_answer')
+    @patch('web_evidence.fetch_source')
+    def test_missing_number_in_relevant_listing_triggers_bounded_detail_search(self, fetch, generate, settings):
+        claim = 'Orion Record is a 12-track record.'
+        listing, detail = 'https://example.org/list', 'https://example.net/detail'
+        generate.side_effect = [
+            {'answer': claim, 'sources': [{'url': listing, 'title': 'Catalogue'}]},
+            {'answer': 'This replacement prose must be ignored.', 'sources': [{'url': detail, 'title': 'Details'}]}]
+        data = {
+            listing: {'url': listing, 'text': 'Orion Record (2026)\nA different artist released 12 songs.',
+                      'structured_passages': [{'excerpt': 'Catalogue\nOrion Record (2026)',
+                       'passage_kind': 'web_list_item', 'source_spans': ['Catalogue', 'Orion Record (2026)']}]},
+            detail: {'url': detail, 'text': 'Orion Record contains 12 tracks.'}}
+        fetch.side_effect = lambda url: data[url]
+        def verify(pair):
+            supported = 'contains 12 tracks' in pair.context
+            result = Mock()
+            result.model_dump.return_value = {'verdict': 'PASS' if supported else 'BLOCK',
+                                               'pass_probability': .99 if supported else .01}
+            return result
+        app = FastAPI(); app.include_router(create_demo_router(verify, Pair, Mock()))
+        result = TestClient(app).post('/v1/demo/web', json={'question': 'Describe Orion Record.'}).json()
+        self.assertEqual(generate.call_count, 2)
+        self.assertEqual(result['fallback']['reason'], 'coverage_gaps')
+        self.assertEqual(result['answer'], claim)
+        self.assertEqual(result['verdict'], 'PASS')
+        self.assertEqual(result['checks'][0]['evidence'][0]['url'], detail)
+
     @patch('web_evidence.fetch_source',return_value={'url':'https://example.org/a','text':'Alex Lee is the director of the institute.'})
     @patch('web_evidence.retrieve_web_passages')
     def test_supporting_passage_displayed_before_rejected_candidates(self, retrieve, fetch):

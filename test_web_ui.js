@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const html = fs.readFileSync(__dirname + '/static/demo/index.html', 'utf8');
 const script = fs.readFileSync(__dirname + '/static/demo/script.js', 'utf8');
 assert.match(html, /id="web-tab"[^>]*href="\/\?mode=web"/);
-assert.match(html, /script\.js\?v=google-search-3/);
+assert.match(html, /script\.js\?v=source-names-1/);
 function element(tag) {
   return {tag, value:'', checked:false, files:[], options:[{},{}], children:[], style:{}, attributes:{},
     classList:{toggle(){}}, setAttribute(k,v){this.attributes[k]=v;},

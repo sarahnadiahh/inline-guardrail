@@ -3,11 +3,15 @@ import ipaddress
 import socket
 import time
 import re
+from difflib import SequenceMatcher
 from html.parser import HTMLParser
 from urllib.parse import urlsplit, urljoin
 
 import requests
-from pdf_evidence import chunks_for_pages, retrieve, normalize_slide_text, normalize_acronym_claim, topic_words
+from pdf_evidence import retrieve, normalize_slide_text, normalize_acronym_claim, topic_words
+from evidence_passages import text_passages, sentence_spans
+from table_structure import resolve_table
+from source_names import source_name_aliases, normalize_source_names, unresolved_source_names
 
 
 def public_url(url):
@@ -46,6 +50,15 @@ class TextExtractor(HTMLParser):
         # Common optional end tags: do not nest all paragraphs/list items.
         if tag in ('p', 'li') and self.stack[-1]['tag'] == tag:
             self.stack.pop()
+        if tag in ('td', 'th') and self.stack[-1]['tag'] in ('td', 'th'):
+            self.stack.pop()
+        if tag == 'tr':
+            for index in range(len(self.stack) - 1, 0, -1):
+                if self.stack[index]['tag'] == 'table':
+                    break
+                if self.stack[index]['tag'] == 'tr':
+                    del self.stack[index:]
+                    break
         node = {'tag': tag, 'attrs': dict(attrs), 'children': []}
         self.stack[-1]['children'].append(node)
         if tag not in self.VOID:
@@ -109,7 +122,20 @@ class TextExtractor(HTMLParser):
         for candidates in groups:
             meaningful = [node for node in candidates if self._render(node, True).strip()]
             if meaningful:
-                return max(meaningful, key=lambda node: len(self._render(node, True)))
+                # Pages can have several sibling main/article regions. Keep all
+                # outer regions instead of silently selecting only the largest.
+                selected = {id(node) for node in meaningful}
+                outer = []
+                def gather(node):
+                    if isinstance(node, str) or self._hidden(node):
+                        return
+                    if id(node) in selected:
+                        outer.append(node)
+                        return
+                    for child in node['children']:
+                        gather(child)
+                gather(self.root)
+                return outer[0] if len(outer) == 1 else {'tag': 'main', 'attrs': {}, 'children': outer}
         return self.root
 
     @property
@@ -117,6 +143,46 @@ class TextExtractor(HTMLParser):
         selected = self._content_root()
         text = self._render(selected, selected is not self.root)
         return [' '.join(line.split()) for line in text.splitlines() if line.strip()]
+
+    @property
+    def block_passages(self):
+        """Keep actual heading context with bounded paragraph/list/quote spans."""
+        passages, headings = [], {}
+        def visit(node):
+            if isinstance(node, str) or self._hidden(node) or len(passages) >= 400:
+                return
+            scope = dict(headings) if node['tag'] in ('main', 'article') else None
+            if re.fullmatch(r'h[1-6]', node['tag']):
+                level = int(node['tag'][1])
+                for old in list(headings):
+                    if old >= level:
+                        del headings[old]
+                headings[level] = ' '.join(self._render(node, True).split())
+            children = [c for c in node['children'] if isinstance(c, dict)]
+            leaf_div = node['tag'] in ('div', 'section') and not children
+            if node['tag'] in ('p', 'li', 'dd', 'blockquote') or leaf_div:
+                body = ' '.join(self._render(node, True).split())
+                context = [headings[k] for k in sorted(headings)]
+                remaining = 180 - len(' '.join(context).split())
+                if remaining >= 20:
+                    for passage in text_passages(body, max_words=remaining):
+                        spans = list(dict.fromkeys(context + [passage['excerpt']]))
+                        passages.append({'excerpt': '\n'.join(spans), 'source_spans': spans,
+                            'passage_kind': 'web_block',
+                            'transformation': 'Literal heading hierarchy with a bounded span from one content block.'})
+                        if len(passages) >= 400:
+                            break
+                # Lists/tables retain their own row scope; do not duplicate their
+                # entire nested contents as one record here.
+                if node['tag'] in ('p', 'dd', 'blockquote'):
+                    return
+            for child in node['children']:
+                visit(child)
+            if scope is not None:
+                headings.clear()
+                headings.update(scope)
+        visit(self._content_root())
+        return passages
 
     @property
     def table_passages(self):
@@ -156,12 +222,25 @@ class TextExtractor(HTMLParser):
                 context = [headings[k] for k in sorted(headings)]
                 context += [' '.join(self._render(c, True).split()) for c in descendants(node, 'caption')]
                 headers = []
-                for row in descendants(node, 'tr'):
-                    row_cells = cells(row)
-                    if not row_cells:
-                        continue
-                    value = ' | '.join(' '.join(self._render(c, True).split()) for c in row_cells)
-                    if all(c['tag'] == 'th' for c in row_cells):
+                rows = []
+                def gather_rows(current, group):
+                    if current['tag'] in ('thead', 'tbody', 'tfoot'):
+                        group = id(current)
+                    if current['tag'] == 'tr':
+                        rows.append({'group': group, 'cells': [
+                            {'text': ' '.join(self._render(c, True).split()),
+                             'header': c['tag'] == 'th', 'scope': c['attrs'].get('scope', ''),
+                             'rowspan': c['attrs'].get('rowspan', '1'),
+                             'colspan': c['attrs'].get('colspan', '1')} for c in cells(current)]})
+                        return
+                    for child in current['children']:
+                        if isinstance(child, dict) and child['tag'] != 'table' and not self._hidden(child):
+                            gather_rows(child, group)
+                gather_rows(node, id(node))
+                for row in resolve_table(rows):
+                    row_cells = row['cells']
+                    value = ' | '.join(c['text'] for c in row_cells)
+                    if row['is_header']:
                         if len(headers) < 2:
                             headers.append(value)
                         continue
@@ -169,7 +248,11 @@ class TextExtractor(HTMLParser):
                     excerpt = '\n'.join(spans)
                     if 3 <= len(excerpt.split()) <= 160:
                         passages.append({'excerpt': excerpt, 'source_spans': spans, 'passage_kind': 'web_table_row',
-                                         'transformation': 'Literal source headings and column headers kept with a single table row.'})
+                                         'table_cells': row_cells,
+                                         'model_text': '\n'.join(context + [
+                                             '; '.join((c['column_label'] + ': ' if c['column_label'] else '') + c['text']
+                                                       for c in row_cells if c['text'])]),
+                                         'transformation': 'Literal headings and column labels with one table row; explicit merged cells resolved with source coordinates.'})
                     if len(passages) >= 200:
                         break
             for child in node['children']:
@@ -296,9 +379,8 @@ def decode_source(data, content_type, fallback=None):
 
 
 def web_passages(text):
-    """Preserve paragraph boundaries, plus short adjacent spans for pronouns."""
-    chunks = [{k:v for k,v in c.items() if k != 'page'}
-              for c in chunks_for_pages([{'page': 1, 'text': text}])]
+    """Use the same bounded literal spans as PDF text, with adjacent blocks."""
+    chunks = text_passages(text)
     lines = [m for m in re.finditer(r'[^\r\n]+', text) if m.group().strip()]
     seen = {c['excerpt'] for c in chunks}
     for index, line in enumerate(lines):
@@ -342,8 +424,11 @@ def prepare_web_claims(answer, chunks):
         for match in re.finditer(re.escape(title), answer):
             protected.update(match.start() + i for i, c in enumerate(title) if c in '.!?')
     sentences, start = [], 0
+    boundaries = {a for a, _ in sentence_spans(answer) if a}
     for boundary in re.finditer(r'\n+|(?<=[.!?])\s+(?=[A-Z])', answer):
         if '\n' not in boundary[0] and boundary.start() - 1 in protected:
+            continue
+        if '\n' not in boundary[0] and boundary.end() not in boundaries:
             continue
         sentences.append(answer[start:boundary.start()])
         start = boundary.end()
@@ -399,39 +484,69 @@ def _rank_web_passages(chunks, statement, question, limit=3):
     def coverage(candidate):
         value = normalize_number_terms(candidate.get('model_text', candidate['excerpt']))
         return len(terms.intersection(topic_words(value)))
-    work = re.fullmatch(r'.+?\b(?:appeared|starred)\s+in\s+(?:(?:guest or supporting|guest|supporting|main)\s+(?:television\s+)?roles\s+in\s+)?(.+?)\s*\((?:19|20)\d{2}\)\.?', statement)
-    if work:
-        # Match the complete title before a source year, so a special/behind-
-        # the-scenes production cannot displace the series with the same name.
-        # The year itself is deliberately NOT matched: wrong-year claims must
-        # still retrieve the real entry so NLI can reject the mismatch.
-        title = re.compile(r'(?<!\w)' + re.escape(work[1].strip()) + r'\s*\((?:19|20)\d{2}', re.I)
-        scoped = [c for c in candidates if c.get('passage_kind') == 'web_list_item'
-                  and title.search(c.get('source_spans', [''])[-1])]
-        if scoped:
-            # Avoid borrowing a neighbouring production's role or year from
-            # a broad paragraph when an exact, independently scoped row exists.
-            candidates = scoped
-        candidates.sort(key=lambda c: (bool(title.search(c['excerpt'])),
-                        c.get('passage_kind') == 'web_list_item', coverage(c), c['retrieval_score']), reverse=True)
-        return candidates[:limit]
-    if numbers:
-        subject = set(topic_words(normalized)) - numbers
-        def detail_score(candidate):
-            value = normalize_number_terms(candidate.get('model_text', candidate['excerpt']))
-            # A matching number in an unrelated paragraph is insufficient.
-            overlap = subject.intersection(topic_words(value))
-            return len(numbers.intersection(re.findall(r'\b\d+(?:\.\d+)?\b', value))) if len(overlap) >= min(2, len(subject)) else 0
-        def context_score(candidate):
-            if candidate.get('passage_kind') == 'web_table_row':
-                return 2
-            return 1 if len(candidate['excerpt'].split()) >= 8 else 0
-        candidates.sort(key=lambda c: (detail_score(c), context_score(c), c['direct_topic_match'], c['retrieval_score']), reverse=True)
-    else:
-        # Relevance is not support: negated or contradictory passages remain
-        # eligible and are judged by the same NLI verifier.
-        candidates.sort(key=lambda c: (coverage(c), c['retrieval_score']), reverse=True)
-    return candidates[:limit]
+    # Generic record identity: the literal row label before a parenthetical,
+    # table delimiter, or field separator. This applies to catalogues, people,
+    # course lists and dated works without interpreting the claim's predicate.
+    keyed = []
+    for candidate in candidates:
+        if candidate.get('passage_kind') not in ('web_list_item', 'web_table_row', 'web_person_record'):
+            continue
+        row = candidate.get('source_spans', [''])[-1]
+        if candidate.get('table_cells'):
+            # Use the first nonnumeric cell as the record label;
+            # leading year/ordinal cells are attributes, not row identity.
+            key = next((c['text'] for c in candidate['table_cells']
+                        if re.search(r'[A-Za-z]', c['text'])), '')
+        else:
+            key = re.split(r'\s*[(:|]\s*', row, maxsplit=1)[0].strip()
+        if len(topic_words(key)) >= 2 and re.search(r'(?<!\w)' + re.escape(key) + r'(?!\w)', statement, re.I):
+            keyed.append((key.lower(), candidate))
+    # Record-local fields constrain only their own source page. A brief listing
+    # must not suppress a different source that documents additional details.
+    by_url = {}
+    for key, candidate in keyed:
+        by_url.setdefault(candidate.get('url'), []).append((key, candidate))
+    constrained = {url: [candidate for _, candidate in rows]
+                   for url, rows in by_url.items() if len({key for key, _ in rows}) == 1}
+    if constrained:
+        candidates = [c for c in candidates if c.get('url') not in constrained
+                      or c in constrained[c.get('url')]]
+    def number_coverage(candidate):
+        value = normalize_number_terms(candidate.get('model_text', candidate['excerpt']))
+        words = set(topic_words(value))
+        subject = terms - numbers
+        if len(subject.intersection(words)) < min(2, len(subject)):
+            return 0
+        return len(numbers.intersection(re.findall(r'\b\d+(?:\.\d+)?\b', value)))
+    # A number is useful only alongside claim terms; then full-claim coverage
+    # precedes generic heading matches. This is relevance, not support. Contradictory rows
+    # and wrong-year source entries remain eligible for the unchanged verifier.
+    candidates.sort(key=lambda c: (number_coverage(c), coverage(c), c['retrieval_score']), reverse=True)
+    unique, seen = [], set()
+    pool = []
+    for candidate in candidates:
+        # Keep independent sources even when their excerpts happen to match.
+        canonical = (candidate.get('url'), normalize_slide_text(candidate['excerpt']).lower())
+        if canonical not in seen:
+            pool.append(candidate)
+            seen.add(canonical)
+    covered = set()
+    used_urls = set()
+    while pool and len(unique) < limit:
+        def added_coverage(candidate):
+            words = set(topic_words(normalize_number_terms(candidate.get('model_text', candidate['excerpt']))))
+            additions = (terms & words) - covered
+            # Preserve the strongest full-claim match first. Subsequent slots
+            # seek new factual details instead of nested copies of that span.
+            return (len(additions & numbers), len(additions),
+                    candidate.get('url') not in used_urls,
+                    number_coverage(candidate), coverage(candidate), candidate['retrieval_score'])
+        candidate = candidates[0] if not unique else max(pool, key=added_coverage)
+        pool.remove(candidate)
+        unique.append(candidate)
+        covered.update(terms & set(topic_words(normalize_number_terms(candidate.get('model_text', candidate['excerpt'])))))
+        used_urls.add(candidate.get('url'))
+    return unique
 
 
 def retrieve_web_passages(chunks, statement, question, limit=3):
@@ -485,16 +600,18 @@ def fetch_source(url):
                 person_passages = []
                 labelled_passages = []
                 list_passages = []
+                block_passages = []
                 if 'html' in content_type:
                     parser = TextExtractor(); parser.feed(text); text = '\n'.join(parser.parts)
                     table_passages = parser.table_passages
                     person_passages = parser.person_passages
                     labelled_passages = parser.labelled_passages
                     list_passages = parser.list_passages
+                    block_passages = parser.block_passages
                 if len(text.strip()) < 60:
                     raise ValueError('Not enough readable text on this source.')
                 return {'url': url, 'text': text[:100_000], 'table_passages': table_passages,
-                        'structured_passages': table_passages + person_passages + labelled_passages + list_passages}
+                        'structured_passages': table_passages + person_passages + labelled_passages + list_passages + block_passages}
     raise ValueError('Too many source redirects.')
 
 
@@ -520,8 +637,9 @@ GAP_STOP = set(('also currently current former serves served serve serving holds
 
 def missing_evidence_terms(statement, chunks):
     """A lexical discovery hint, not a truth test or classifier override."""
-    terms = {w for w in topic_words(statement) if re.fullmatch(r'[a-z]{3,}', w)} - GAP_STOP
-    corpus = {w for chunk in chunks for w in topic_words(chunk.get('model_text', chunk['excerpt']))}
+    terms = {w for w in topic_words(normalize_number_terms(statement))
+             if re.fullmatch(r'[a-z]{3,}|\d+', w)} - GAP_STOP
+    corpus = {w for chunk in chunks for w in topic_words(normalize_number_terms(chunk.get('model_text', chunk['excerpt'])))}
     return sorted(terms - corpus)
 
 
@@ -548,9 +666,35 @@ def select_claim_sources(sources, gaps, limit=4):
     return selected
 
 
+def claim_ordered_table_context(candidate, statement):
+    """Put claim-related column labels first without dropping or changing cells.
+
+    Label similarity is used only for ordering, never to equate entities or
+    values. In particular, matching the claimed number is not a ranking signal.
+    """
+    cells = candidate.get('table_cells', [])
+    original = candidate.get('model_text', candidate['excerpt'])
+    if not cells or not any(c.get('column_label') for c in cells):
+        return original
+    words = set(topic_words(statement)) - GAP_STOP
+    def relevance(cell):
+        labels = set(topic_words(cell.get('column_label', ''))) - GAP_STOP
+        return sum(max((SequenceMatcher(None, label, word).ratio()
+                        for word in words if len(word) >= 4), default=0)
+                   for label in labels if len(label) >= 4)
+    ordered = sorted(cells, key=relevance, reverse=True)
+    # Literal headings remain in their original order, separate from row fields.
+    context = candidate.get('source_spans', [])[:-1]
+    # source_spans also contains a combined header row; the labelled cells carry
+    # these labels already. Retain it as well so no source context is omitted.
+    fields = '; '.join((c['column_label'] + ': ' if c.get('column_label') else '') + c['text']
+                       for c in ordered if c['text'])
+    return '\n'.join(context + [fields])
+
+
 def check_web_answer(generated, question, verify, request_class, validate_pair, source_cache=None, max_sources=4):
     source_cache = {} if source_cache is None else source_cache
-    sources = []; chunks = []; seen = set()
+    sources = []; chunks = []; seen = set(); name_maps = {}
     for citation in generated.get('sources', []):
         if citation['url'] in seen:
             continue
@@ -565,6 +709,7 @@ def check_web_answer(generated, question, verify, request_class, validate_pair, 
             if isinstance(fetched, Exception):
                 raise fetched
             source.update(url=fetched['url'], status='retrieved')
+            name_maps[fetched['url']] = source_name_aliases(fetched['text'])
             for chunk in web_passages(fetched['text']) + fetched.get('structured_passages', fetched.get('table_passages', [])):
                 chunks.append({**{k:v for k,v in chunk.items() if k != 'page'},
                                'url': fetched['url'], 'title': citation['title'],
@@ -589,18 +734,28 @@ def check_web_answer(generated, question, verify, request_class, validate_pair, 
         statement = claim['statement']
         model_statement = normalize_acronym_claim(normalize_slide_text(statement))
         evidence = []
+        unresolved = []
         candidates = retrieve_web_passages(chunks, statement, question)
         for candidate in candidates:
             excerpt = candidate['excerpt']
-            model_context = normalize_slide_text(candidate.get('model_text', excerpt))
+            model_context = normalize_slide_text(claim_ordered_table_context(candidate, statement))
+            names = name_maps.get(candidate['url'], {})
+            identity_gaps = unresolved_source_names(model_statement, names)
+            if identity_gaps:
+                unresolved.extend(identity_gaps)
+                continue
+            pair_statement, claim_names = normalize_source_names(model_statement, names)
+            relevant_names = {c['full_name']: c['short_name'] for c in claim_names}
+            model_context, context_names = normalize_source_names(model_context, relevant_names)
             try:
-                validate_pair(model_context, model_statement)
+                validate_pair(model_context, pair_statement)
             except Exception as error:
                 if getattr(error, 'status_code', None) == 400:
                     continue
                 raise
-            result = verify(request_class(context=model_context, response=model_statement)).model_dump()
+            result = verify(request_class(context=model_context, response=pair_statement)).model_dump()
             evidence.append({**candidate, 'model_context': model_context,
+                             'model_statement': pair_statement, 'name_normalization': claim_names + context_names,
                              'text_normalized': model_context != excerpt, **result})
             if result['verdict'] == 'PASS':
                 break
@@ -610,8 +765,11 @@ def check_web_answer(generated, question, verify, request_class, validate_pair, 
                                       e.get('retrieval_score', 0), e['pass_probability']), reverse=True)
         verdict = 'PASS' if any(e['verdict'] == 'PASS' for e in evidence) else ('BLOCK' if evidence else 'UNVERIFIED')
         checks.append({**claim, 'statement': statement, 'model_statement': model_statement,
+                       'unresolved_names': unresolved,
+                       'identity_note': 'One or more source pages did not establish the requested full-name identity.' if unresolved else '',
                        'verdict': verdict, 'evidence': evidence,
-                       'missing_evidence_terms': missing_evidence_terms(statement, chunks)})
+                       'missing_evidence_terms': sorted(set(missing_evidence_terms(statement, chunks)) |
+                           set(missing_evidence_terms(statement, candidates)))})
     verdict = 'BLOCK' if any(c['verdict'] == 'BLOCK' for c in checks) else ('UNVERIFIED' if not checks or any(c['verdict'] == 'UNVERIFIED' for c in checks) else 'PASS')
     return {'verdict': verdict, 'checks': checks, 'sources': sources,
             'coverage_gaps': [{'statement': c['statement'], 'terms': c['missing_evidence_terms']}

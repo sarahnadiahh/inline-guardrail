@@ -7,6 +7,27 @@ from gemini_guardrail import generate_answer, check_answer, read_local_settings,
 
 
 class GeminiFlowTests(unittest.TestCase):
+    def test_source_faithful_policy_applies_to_all_generation_modes(self):
+        for mode in ({}, {'structured': True}, {'pdf_data': 'JVBERi0=', 'structured': True}, {'web': True}):
+            with self.subTest(mode=mode):
+                session = Mock()
+                response = session.post.return_value
+                response.ok = True; response.status_code = 200
+                claim = 'Most devices may cache 4 pages but cannot overwrite them directly.'
+                import json
+                output = json.dumps({'status': 'answer', 'claims': [claim]}) if mode.get('structured') else claim
+                response.json.return_value = {'candidates': [{'finishReason': 'STOP', 'content': {'parts': [{'text': output}]}}]}
+                result = generate_answer(session, 'fake-key', 'gemini-test', claim, 'Describe the devices.', **mode)
+                payload = session.post.call_args.kwargs['json']
+                prompt = payload['contents'][0]['parts'][-1]['text']
+                self.assertEqual(prompt.count('Answer wording requirements:'), 1)
+                self.assertIn('quantifiers, negation and uncertainty unchanged', prompt)
+                self.assertIn('Do not invent causal links or benefits', prompt)
+                self.assertIn('one independently supported fact', prompt)
+                self.assertEqual(result['claims'][0] if mode.get('structured') else
+                                 result['answer'] if mode.get('web') else result, claim)
+                self.assertEqual('tools' in payload, bool(mode.get('web')))
+
     def test_structured_reference_generation_has_no_search_tool(self):
         session=Mock();response=session.post.return_value
         response.ok=True;response.status_code=200

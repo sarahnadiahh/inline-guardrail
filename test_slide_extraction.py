@@ -15,6 +15,41 @@ WIMP = 'GUI: WIMP Interface\n\uf0a7WIMP interface\n\u2022Windows\n\u2022Icons\n\
 
 
 class SlideExtractionTests(unittest.TestCase):
+    def test_narrative_window_retains_heading_and_pronoun_context(self):
+        text = ('Introductory material.\n1. Alex Lee (1980-2020)\n'
+                'Alex and Sam were born in the same year in Germany. '
+                'They both wrote music and lost their eyesight late in life. '
+                'Their careers differed.\n2. Morgan Green (1970-2022)\n'
+                'Morgan was a violinist and worked as a teacher.')
+        chunks = chunks_for_pages([{'page': 2, 'text': text}])
+        windows = [c for c in chunks if c.get('passage_kind') == 'sentence_window']
+        self.assertTrue(any('Alex Lee (1980-2020)' in c['excerpt'] and
+                            'They both wrote music' in c['excerpt'] for c in windows))
+        for c in chunks:
+            self.assertIn(c['excerpt'], text)
+            self.assertEqual(c['page'], 2)
+        for c in windows:
+            self.assertFalse('Alex Lee' in c['excerpt'] and 'Morgan Green' in c['excerpt'])
+
+    def test_section_retrieval_retains_facts_past_old_word_boundary(self):
+        text = ('2. Morgan Green (1678-1741)\nMorgan was an Italian Baroque composer and violinist. '
+                + 'He wrote music for audiences and worked with musicians. ' * 8
+                + 'He was a priest and composed The Four Seasons.\n'
+                '3. Another Composer (1681-1767)\nAnother composer wrote chamber music.')
+        candidates = retrieve(chunks_for_pages([{'page': 3, 'text': text}]),
+                              'Morgan Green was an Italian Baroque composer, violinist and priest who composed The Four Seasons.')
+        self.assertTrue(any('Morgan Green' in c['excerpt'] and 'He was a priest' in c['excerpt']
+                            and 'The Four Seasons' in c['excerpt'] for c in candidates))
+        self.assertTrue(all(c['excerpt'] in text for c in candidates))
+
+    def test_narrative_sections_never_cross_pdf_pages(self):
+        pages = [{'page': 1, 'text': '1. Alex Lee (1980-2020)\nAlex composed music. He never played the violin.'},
+                 {'page': 2, 'text': '2. Morgan Green (1970-2022)\nMorgan played the violin. She was a teacher.'}]
+        for c in chunks_for_pages(pages):
+            self.assertIn(c['excerpt'], pages[c['page'] - 1]['text'])
+            if 'Alex' in c['excerpt'] and 'violin' in c['excerpt']:
+                self.assertIn('never', c['excerpt'])
+
     def test_generator_wording_normalizes_to_same_relation(self):
         variants = ['In a WIMP interface, M stands for Menus.',
                     'In WIMP, M means Menus.',

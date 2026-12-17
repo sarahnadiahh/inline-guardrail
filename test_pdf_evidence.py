@@ -62,7 +62,7 @@ class PDFTests(unittest.TestCase):
     def test_narrative_sentence_candidates_preserve_literal_source(self):
         text = 'Composer Biography\nA named composer was born to a Russian father and a French mother. His mother died when he was fifteen years old. Further unrelated biographical details follow in this longer paragraph.'
         chunks = chunks_for_pages([{'page':1,'text':text}])
-        focused = [c for c in chunks if c.get('passage_kind')=='sentence']
+        focused = [c for c in chunks if c.get('passage_kind') in ('sentence', 'sentence_window')]
         self.assertTrue(any('A named composer was born' in c['excerpt'] for c in focused))
         self.assertTrue(all(c['excerpt'] in text and c['page']==1 for c in focused))
         self.assertFalse(any(c['excerpt'].startswith('His mother') for c in focused))
